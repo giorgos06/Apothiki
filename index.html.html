@@ -1,0 +1,4273 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Αποθήκη Σπιτιού & Λίστα Αγορών — Διαχείριση Αποθεμάτων</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter (Greek Support) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- HTML5-QRCode v2.3.8 for Live & Image Barcode Scanning -->
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" type="text/javascript"></script>
+  <!-- Tesseract.js v5 for Expiry Date Camera / Image OCR -->
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+          },
+          maxWidth: {
+            'site': '1360px',
+          },
+          boxShadow: {
+            'card': '0 1px 3px 0 rgba(15, 23, 42, 0.04), 0 1px 2px -1px rgba(15, 23, 42, 0.03)',
+            'card-hover': '0 10px 20px -5px rgba(15, 23, 42, 0.07), 0 4px 8px -4px rgba(15, 23, 42, 0.04)',
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    html, body {
+      background-color: #f8fafc;
+      color: #0f172a;
+      scroll-behavior: smooth;
+    }
+
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    @keyframes modalPop {
+      from {
+        opacity: 0;
+        transform: scale(0.97) translateY(6px);
+      }
+      to {
+        opacity: 1;
+        transform: scale(1) translateY(0);
+      }
+    }
+    .animate-modal {
+      animation: modalPop 0.16s ease-out forwards;
+    }
+
+    /* Clean styling for html5-qrcode live video container */
+    #barcodeReader {
+      border: none !important;
+      border-radius: 0.75rem;
+      overflow: hidden;
+      background: #0f172a;
+      min-height: 240px;
+    }
+    #barcodeReader video {
+      width: 100% !important;
+      height: 250px !important;
+      object-fit: cover !important;
+      border-radius: 0.75rem;
+    }
+    #barcodeReader__scan_region {
+      min-height: 240px;
+    }
+    #barcodeReader__dashboard,
+    #barcodeReader__header_message {
+      display: none !important;
+    }
+
+    /* Expiry Date Live Camera Viewport */
+    #expiryVideo {
+      width: 100%;
+      height: 240px;
+      object-fit: cover;
+      border-radius: 0.75rem;
+      background: #0f172a;
+    }
+
+    /* Print Styles for Shopping List */
+    @media print {
+      body {
+        background: #ffffff !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+      #printShoppingHeader {
+        display: block !important;
+      }
+      .print-card {
+        box-shadow: none !important;
+        border: 1px solid #cbd5e1 !important;
+        break-inside: avoid;
+      }
+    }
+  </style>
+</head>
+<body class="bg-[#f8fafc] text-slate-900 font-sans antialiased min-h-screen flex flex-col selection:bg-teal-100 selection:text-teal-900">
+
+  <!-- =========================================================================
+       1. STICKY TOP WEBSITE NAVBAR
+       ========================================================================= -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200/90 no-print">
+    <div class="max-w-site mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex flex-wrap items-center justify-between gap-3 py-3.5">
+
+        <!-- Left: Brand Logo & Website Subtitle -->
+        <a href="#top" onclick="switchSection('inventory'); return false;" class="flex items-center gap-3 group">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-teal-600 to-emerald-700 text-white flex items-center justify-center shadow-sm group-hover:scale-105 transition-transform shrink-0">
+            <i data-lucide="warehouse" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="text-base sm:text-lg font-extrabold tracking-tight text-slate-900">Αποθήκη Σπιτιού</span>
+              <span class="hidden sm:inline-block px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-teal-50 text-teal-800 border border-teal-200">
+                Smart Home
+              </span>
+            </div>
+            <p class="text-xs text-slate-500 hidden md:block">
+              Διαχείριση Αποθεμάτων, Λίστα Αγορών &amp; Έλεγχος Λήξης
+            </p>
+          </div>
+        </a>
+
+        <!-- Center: Main Website Navigation Tabs -->
+        <nav aria-label="Κύρια πλοήγηση" class="order-3 lg:order-2 w-full lg:w-auto flex items-center gap-1 overflow-x-auto no-scrollbar bg-slate-100/90 p-1 rounded-xl border border-slate-200/70">
+          <button
+            type="button"
+            id="navBtnInventory"
+            onclick="switchSection('inventory')"
+            class="nav-tab shrink-0 inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold bg-white text-slate-900 shadow-xs transition-all"
+          >
+            <span>📦 Αποθήκη</span>
+            <span id="navBadgeInventory" class="px-2 py-0.5 rounded-full text-[11px] bg-slate-100 text-slate-700 font-extrabold">0</span>
+          </button>
+
+          <button
+            type="button"
+            id="navBtnShopping"
+            onclick="switchSection('shopping')"
+            class="nav-tab shrink-0 inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 transition-all"
+          >
+            <span>🛒 Λίστα Αγορών</span>
+            <span id="navBadgeShopping" class="px-2 py-0.5 rounded-full text-[11px] bg-amber-100 text-amber-900 font-extrabold">0</span>
+          </button>
+
+          <button
+            type="button"
+            id="navBtnCategories"
+            onclick="switchSection('categories')"
+            class="nav-tab shrink-0 inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 transition-all"
+          >
+            <span>🏷️ Κατηγορίες</span>
+          </button>
+
+          <button
+            type="button"
+            id="navBtnSettings"
+            onclick="switchSection('settings')"
+            class="nav-tab shrink-0 inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 transition-all"
+          >
+            <span>⚙️ Ρυθμίσεις &amp; Αντίγραφα</span>
+          </button>
+        </nav>
+
+        <!-- Right: Primary Action Buttons -->
+        <div class="order-2 lg:order-3 flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onclick="openScannerModal('main')"
+            class="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 active:scale-[0.99] text-white text-xs sm:text-sm font-bold shadow-xs transition-all"
+          >
+            <span>📷</span>
+            <span>Σάρωση Barcode</span>
+          </button>
+          <button
+            type="button"
+            onclick="openItemModal()"
+            class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 active:scale-[0.99] text-white text-xs sm:text-sm font-bold shadow-xs transition-all"
+          >
+            <i data-lucide="plus" class="w-4 h-4 stroke-[2.5]"></i>
+            <span>Νέο Προϊόν</span>
+          </button>
+        </div>
+
+      </div>
+    </div>
+  </header>
+
+  <!-- =========================================================================
+       2. MAIN WEBSITE CONTAINER (max-width: 1360px)
+       ========================================================================= -->
+  <div id="top" class="flex-1 max-w-site w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+    <!-- KPI SUMMARY CARDS BAR (4 Interactive Cards) -->
+    <section aria-label="Σύνοψη Αποθήκης" class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6 no-print">
+      <!-- Card 1: Total Products -->
+      <button
+        type="button"
+        onclick="quickFilterFromKPI('all')"
+        class="text-left bg-white hover:border-slate-300 border border-slate-200/90 rounded-2xl p-4 shadow-card hover:shadow-card-hover transition-all flex items-center justify-between gap-3"
+      >
+        <div>
+          <p class="text-xs font-bold uppercase tracking-wider text-slate-500">Σύνολο Προϊόντων</p>
+          <p id="kpiTotal" class="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-1">0</p>
+          <p class="text-[11px] text-slate-500 mt-0.5">Καταχωρημένα είδη</p>
+        </div>
+        <div class="w-11 h-11 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center text-xl shrink-0">
+          📦
+        </div>
+      </button>
+
+      <!-- Card 2: In Stock -->
+      <button
+        type="button"
+        onclick="quickFilterFromKPI('in_stock')"
+        class="text-left bg-white hover:border-emerald-300 border border-slate-200/90 rounded-2xl p-4 shadow-card hover:shadow-card-hover transition-all flex items-center justify-between gap-3"
+      >
+        <div>
+          <p class="text-xs font-bold uppercase tracking-wider text-emerald-700">🟢 Σε Επάρκεια</p>
+          <p id="kpiInStock" class="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-1">0</p>
+          <p class="text-[11px] text-slate-500 mt-0.5">Υπάρχουν στο σπίτι</p>
+        </div>
+        <div class="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center text-xl shrink-0">
+          ✅
+        </div>
+      </button>
+
+      <!-- Card 3: To Buy (Low + Out) -->
+      <button
+        type="button"
+        onclick="switchSection('shopping')"
+        class="text-left bg-white hover:border-amber-300 border border-slate-200/90 rounded-2xl p-4 shadow-card hover:shadow-card-hover transition-all flex items-center justify-between gap-3"
+      >
+        <div>
+          <p class="text-xs font-bold uppercase tracking-wider text-amber-800">🟡/🔴 Για Αγορά</p>
+          <p id="kpiNeedBuy" class="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-1">0</p>
+          <p id="kpiNeedBuySub" class="text-[11px] text-slate-500 mt-0.5">Κοντεύουν / Τελείωσαν</p>
+        </div>
+        <div class="w-11 h-11 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center text-xl shrink-0">
+          🛒
+        </div>
+      </button>
+
+      <!-- Card 4: Expiring Soon / Expired -->
+      <button
+        type="button"
+        onclick="quickFilterFromKPI('expiring')"
+        class="text-left bg-white hover:border-rose-300 border border-slate-200/90 rounded-2xl p-4 shadow-card hover:shadow-card-hover transition-all flex items-center justify-between gap-3"
+      >
+        <div>
+          <p class="text-xs font-bold uppercase tracking-wider text-rose-700">⏰ Λήγουν Σύντομα</p>
+          <p id="kpiExpiring" class="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-1">0</p>
+          <p id="kpiExpiringSub" class="text-[11px] text-slate-500 mt-0.5">Έλεγχος ημερομηνίας</p>
+        </div>
+        <div class="w-11 h-11 rounded-xl bg-rose-50 text-rose-700 flex items-center justify-center text-xl shrink-0">
+          📅
+        </div>
+      </button>
+    </section>
+
+    <!-- =======================================================================
+         VIEW 1: INVENTORY SECTION (2-Column Desktop Layout: 270px Sidebar + Content)
+         ======================================================================= -->
+    <section id="sectionInventory" class="flex flex-col lg:flex-row items-start gap-6">
+
+      <!-- LEFT SIDEBAR (270px fixed on lg+) -->
+      <aside class="w-full lg:w-[270px] shrink-0 space-y-5 lg:sticky lg:top-24">
+        <!-- Status Filter Panel -->
+        <div class="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-card">
+          <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-400 mb-3 px-2">
+            Κατάσταση Αποθέματος
+          </h2>
+          <div class="space-y-1">
+            <button
+              type="button"
+              onclick="setStatusFilter('all')"
+              data-status-btn="all"
+              class="sidebar-status-btn w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-bold bg-slate-900 text-white transition-all"
+            >
+              <span>📦 Όλα τα προϊόντα</span>
+              <span id="sideCountAll" class="px-2 py-0.5 rounded-full text-[11px] bg-white/15">0</span>
+            </button>
+
+            <button
+              type="button"
+              onclick="setStatusFilter('in_stock')"
+              data-status-btn="in_stock"
+              class="sidebar-status-btn w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-all"
+            >
+              <span>🟢 Υπάρχουν</span>
+              <span id="sideCountInStock" class="px-2 py-0.5 rounded-full text-[11px] bg-emerald-50 text-emerald-800 font-bold">0</span>
+            </button>
+
+            <button
+              type="button"
+              onclick="setStatusFilter('low')"
+              data-status-btn="low"
+              class="sidebar-status-btn w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-all"
+            >
+              <span>🟡 Κοντεύουν</span>
+              <span id="sideCountLow" class="px-2 py-0.5 rounded-full text-[11px] bg-amber-50 text-amber-800 font-bold">0</span>
+            </button>
+
+            <button
+              type="button"
+              onclick="setStatusFilter('out')"
+              data-status-btn="out"
+              class="sidebar-status-btn w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-all"
+            >
+              <span>🔴 Τελείωσαν</span>
+              <span id="sideCountOut" class="px-2 py-0.5 rounded-full text-[11px] bg-rose-50 text-rose-800 font-bold">0</span>
+            </button>
+
+            <button
+              type="button"
+              onclick="setStatusFilter('expiring')"
+              data-status-btn="expiring"
+              class="sidebar-status-btn w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-all"
+            >
+              <span>⏰ Λήγουν Σύντομα</span>
+              <span id="sideCountExpiring" class="px-2 py-0.5 rounded-full text-[11px] bg-rose-100 text-rose-800 font-bold">0</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Categories Sidebar Panel -->
+        <div class="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-card">
+          <div class="flex items-center justify-between mb-3 px-2">
+            <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-400">
+              Κατηγορίες
+            </h2>
+            <button
+              type="button"
+              onclick="switchSection('categories')"
+              class="text-[11px] font-bold text-teal-700 hover:text-teal-900"
+            >
+              Διαχείριση
+            </button>
+          </div>
+
+          <div id="sidebarCategoriesList" class="space-y-1 max-h-[340px] overflow-y-auto pr-0.5">
+            <!-- Populated dynamically -->
+          </div>
+
+          <button
+            type="button"
+            onclick="openCategoryEditorModal(null, false)"
+            class="mt-3 w-full py-2.5 px-3 rounded-xl bg-teal-50 hover:bg-teal-100 border border-dashed border-teal-400 text-teal-800 text-xs font-extrabold flex items-center justify-center gap-1.5 transition-all"
+          >
+            <i data-lucide="plus" class="w-3.5 h-3.5 stroke-[2.5]"></i>
+            <span>Νέα Κατηγορία</span>
+          </button>
+        </div>
+      </aside>
+
+      <!-- RIGHT MAIN CONTENT AREA -->
+      <main class="flex-1 min-w-0 w-full space-y-4">
+
+        <!-- Expiry Alert Banner -->
+        <div id="expiryAlertBanner" class="hidden bg-gradient-to-r from-rose-600 to-amber-600 text-white rounded-2xl p-4 shadow-card flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-10 h-10 rounded-xl bg-white/15 flex items-center justify-center text-xl shrink-0">
+              ⏰
+            </div>
+            <div class="min-w-0">
+              <h3 id="expiryAlertTitle" class="text-sm font-extrabold leading-tight">Προσοχή στις ημερομηνίες λήξης!</h3>
+              <p id="expiryAlertSub" class="text-xs text-rose-100 truncate mt-0.5">Ελέγξτε τα προϊόντα που λήγουν σύντομα.</p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onclick="quickFilterFromKPI('expiring')"
+            class="shrink-0 px-4 py-2 rounded-xl bg-white text-rose-900 hover:bg-rose-50 text-xs font-extrabold shadow-xs transition-all self-start sm:self-auto"
+          >
+            Προβολή Προϊόντων →
+          </button>
+        </div>
+
+        <!-- Toolbar: Live Search + Sort Dropdown + Grid/Table View Toggle -->
+        <div class="bg-white border border-slate-200/90 rounded-2xl p-3.5 shadow-card flex flex-col md:flex-row items-stretch md:items-center gap-3">
+          <!-- Search Box -->
+          <div class="relative flex-1">
+            <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+              <i data-lucide="search" class="w-4 h-4"></i>
+            </div>
+            <input
+              type="text"
+              id="searchInput"
+              oninput="handleSearch(this.value)"
+              placeholder="Αναζήτηση σε όνομα, μάρκα, σημείωση ή barcode..."
+              class="w-full pl-10 pr-9 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-500/25 focus:border-teal-600 transition-all"
+            />
+            <button
+              type="button"
+              id="clearSearchBtn"
+              onclick="clearSearch()"
+              aria-label="Καθαρισμός αναζήτησης"
+              class="hidden absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-700"
+            >
+              <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+          </div>
+
+          <div class="flex items-center gap-2.5 flex-wrap sm:flex-nowrap">
+            <!-- Sort Selector -->
+            <div class="flex items-center gap-1.5 flex-1 sm:flex-initial">
+              <label for="sortSelect" class="text-xs font-bold text-slate-500 whitespace-nowrap hidden sm:inline">Ταξινόμηση:</label>
+              <select
+                id="sortSelect"
+                onchange="handleSortChange(this.value)"
+                class="w-full sm:w-auto px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800 focus:bg-white focus:outline-none focus:border-teal-600"
+              >
+                <option value="priority">Προτεραιότητα (Τελείωσαν → Υπάρχουν)</option>
+                <option value="expiry">Ημερομηνία Λήξης (Πιο άμεση)</option>
+                <option value="alpha">Αλφαβητικά (Α–Ω)</option>
+                <option value="category">Κατηγορία</option>
+              </select>
+            </div>
+
+            <!-- View Mode Toggle: Grid vs Table -->
+            <div class="inline-flex items-center p-1 bg-slate-100 rounded-xl border border-slate-200/70 shrink-0" role="group" aria-label="Τρόπος προβολής">
+              <button
+                type="button"
+                id="viewModeGridBtn"
+                onclick="setViewMode('grid')"
+                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-extrabold bg-white text-slate-900 shadow-2xs transition-all"
+                title="Προβολή Πλέγματος Καρτών"
+              >
+                <i data-lucide="layout-grid" class="w-3.5 h-3.5"></i>
+                <span>Πλέγμα</span>
+              </button>
+              <button
+                type="button"
+                id="viewModeTableBtn"
+                onclick="setViewMode('table')"
+                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition-all"
+                title="Προβολή Πίνακα"
+              >
+                <i data-lucide="list" class="w-3.5 h-3.5"></i>
+                <span>Πίνακας</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Active Filter Summary Bar -->
+        <div id="activeFilterSummary" class="flex items-center justify-between text-xs text-slate-500 px-1">
+          <span id="resultsCountLabel">Εμφάνιση όλων των προϊόντων</span>
+          <button
+            type="button"
+            id="resetFiltersBtn"
+            onclick="resetAllFilters()"
+            class="hidden text-teal-700 hover:text-teal-900 font-bold"
+          >
+            Καθαρισμός φίλτρων ×
+          </button>
+        </div>
+
+        <!-- INVENTORY CONTAINER (Grid or Table rendered here) -->
+        <div id="inventoryContentContainer"></div>
+
+      </main>
+    </section>
+
+    <!-- =======================================================================
+         VIEW 2: SHOPPING LIST SECTION
+         ======================================================================= -->
+    <section id="sectionShopping" class="hidden space-y-5">
+      <!-- Print-only Header -->
+      <div id="printShoppingHeader" class="hidden pb-4 border-b border-slate-300 mb-4">
+        <h1 class="text-xl font-extrabold text-slate-900">🛒 Λίστα Αγορών Σπιτιού</h1>
+        <p id="printShoppingDate" class="text-xs text-slate-600 mt-1"></p>
+      </div>
+
+      <!-- Shopping Header Card -->
+      <div class="bg-white border border-slate-200/90 rounded-2xl p-5 shadow-card flex flex-col md:flex-row md:items-center justify-between gap-4 no-print">
+        <div>
+          <h2 class="text-lg font-extrabold text-slate-900">🛒 Λίστα Αγορών Σούπερ Μάρκετ</h2>
+          <p id="shoppingSubtitle" class="text-xs sm:text-sm text-slate-500 mt-0.5">
+            Αυτόματη λίστα με τα προϊόντα που έχουν τελειώσει ή κοντεύουν να τελειώσουν.
+          </p>
+        </div>
+
+        <div class="flex items-center gap-2.5 flex-wrap">
+          <button
+            type="button"
+            onclick="copyShoppingList()"
+            class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-bold shadow-xs transition-all"
+          >
+            <i data-lucide="clipboard-copy" class="w-4 h-4"></i>
+            <span>📋 Αντιγραφή για Viber / WhatsApp</span>
+          </button>
+          <button
+            type="button"
+            onclick="printShoppingList()"
+            class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-800 text-xs sm:text-sm font-bold transition-all"
+          >
+            <i data-lucide="printer" class="w-4 h-4"></i>
+            <span>🖨️ Εκτύπωση Λίστας</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Shopping List Content -->
+      <div id="shoppingListContainer" class="space-y-6"></div>
+    </section>
+
+    <!-- =======================================================================
+         VIEW 3: CATEGORIES MANAGEMENT SECTION
+         ======================================================================= -->
+    <section id="sectionCategories" class="hidden space-y-5">
+      <div class="bg-white border border-slate-200/90 rounded-2xl p-5 shadow-card flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h2 class="text-lg font-extrabold text-slate-900">🏷️ Διαχείριση Κατηγοριών</h2>
+          <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
+            Οργανώστε την αποθήκη σας ανά χώρο ή είδος προϊόντος. Μπορείτε να επεξεργαστείτε ή να προσθέσετε απεριόριστες κατηγορίες.
+          </p>
+        </div>
+        <button
+          type="button"
+          onclick="openCategoryEditorModal(null, false)"
+          class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs sm:text-sm font-bold shadow-xs transition-all shrink-0"
+        >
+          <i data-lucide="plus" class="w-4 h-4 stroke-[2.5]"></i>
+          <span>Προσθήκη Νέας Κατηγορίας</span>
+        </button>
+      </div>
+
+      <div id="categoriesGridContainer" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+    </section>
+
+    <!-- =======================================================================
+         VIEW 4: SETTINGS, EXPIRY ALERTS & BACKUP SECTION
+         ======================================================================= -->
+    <section id="sectionSettings" class="hidden space-y-6">
+      <div class="bg-white border border-slate-200/90 rounded-2xl p-5 shadow-card">
+        <h2 class="text-lg font-extrabold text-slate-900">⚙️ Ρυθμίσεις, Ειδοποιήσεις &amp; Αντίγραφα Ασφαλείας</h2>
+        <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
+          Προσαρμόστε τις ειδοποιήσεις ημερομηνίας λήξης, εξάγετε τα δεδομένα σας σε JSON ή κατεβάστε την ιστοσελίδα.
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <!-- Card A: Expiry Notifications & Calendar (.ics) -->
+        <div class="bg-white border border-slate-200/90 rounded-2xl p-5 shadow-card space-y-4">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center text-xl">
+              ⏰
+            </div>
+            <div>
+              <h3 class="text-base font-extrabold text-slate-900">Ειδοποιήσεις Ημερομηνίας Λήξης</h3>
+              <p class="text-xs text-slate-500">Ορίστε πότε θα εμφανίζεται προειδοποίηση πριν λήξει ένα προϊόν</p>
+            </div>
+          </div>
+
+          <div class="bg-slate-50 border border-slate-200/80 rounded-xl p-4 space-y-3">
+            <div class="flex items-center justify-between gap-3">
+              <label for="settingsWarningDaysSelect" class="text-xs sm:text-sm font-bold text-slate-800">
+                Όριο προειδοποίησης πριν τη λήξη:
+              </label>
+              <select
+                id="settingsWarningDaysSelect"
+                onchange="updateExpiryWarningDays(this.value)"
+                class="px-3.5 py-2 bg-white border border-slate-300 rounded-xl text-xs sm:text-sm font-extrabold text-slate-900 focus:outline-none focus:border-teal-600"
+              >
+                <option value="3">3 ημέρες πριν</option>
+                <option value="5">5 ημέρες πριν</option>
+                <option value="7">7 ημέρες πριν (Προεπιλογή)</option>
+                <option value="14">14 ημέρες πριν</option>
+                <option value="30">30 ημέρες πριν</option>
+              </select>
+            </div>
+
+            <div class="pt-2 border-t border-slate-200/70 flex flex-col sm:flex-row gap-2.5">
+              <button
+                type="button"
+                onclick="requestDeviceNotifications()"
+                class="flex-1 py-2.5 px-4 rounded-xl bg-white hover:bg-slate-100 border border-slate-300 text-slate-800 text-xs font-extrabold flex items-center justify-center gap-2 transition-all"
+              >
+                <span>🔔 Ενεργοποίηση Ειδοποιήσεων Browser</span>
+              </button>
+              <button
+                type="button"
+                onclick="exportAllExpiringICS()"
+                class="flex-1 py-2.5 px-4 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-extrabold flex items-center justify-center gap-2 transition-all"
+              >
+                <span>📅 Εξαγωγή Λήξεων σε Ημερολόγιο (.ics)</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Card B: JSON Backup, Restore & Standalone HTML Export -->
+        <div class="bg-white border border-slate-200/90 rounded-2xl p-5 shadow-card space-y-4">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-teal-100 text-teal-800 flex items-center justify-center text-xl">
+              💾
+            </div>
+            <div>
+              <h3 class="text-base font-extrabold text-slate-900">Αντίγραφα Ασφαλείας &amp; Αρχείο Ιστοσελίδας</h3>
+              <p class="text-xs text-slate-500">Όλα τα δεδομένα αποθηκεύονται αυτόματα στον browser σας</p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              onclick="exportJSONBackup()"
+              class="py-3 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold flex items-center justify-center gap-2 transition-all"
+            >
+              <span>📤 Εξαγωγή Δεδομένων (.json)</span>
+            </button>
+
+            <button
+              type="button"
+              onclick="triggerJSONImport()"
+              class="py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold flex items-center justify-center gap-2 transition-all"
+            >
+              <span>📥 Εισαγωγή Δεδομένων (.json)</span>
+            </button>
+            <input type="file" id="jsonImportInput" accept=".json,application/json" onchange="handleJSONImportFile(event)" class="hidden" />
+
+            <button
+              type="button"
+              onclick="downloadWebsiteHTML()"
+              class="sm:col-span-2 py-3 px-4 rounded-xl bg-teal-50 hover:bg-teal-100 border border-teal-300 text-teal-900 text-xs font-extrabold flex items-center justify-center gap-2 transition-all"
+            >
+              <span>⬇️ Λήψη κώδικα ιστοσελίδας (.html) για Web Hosting</span>
+            </button>
+          </div>
+
+          <div class="pt-2 border-t border-slate-100 flex items-center justify-between">
+            <span class="text-xs text-slate-500">Επαναφορά προεπιλεγμένων ελληνικών προϊόντων:</span>
+            <button
+              type="button"
+              onclick="askResetSampleData()"
+              class="text-xs font-bold text-rose-600 hover:text-rose-800 underline"
+            >
+              Επαναφορά δειγμάτων
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <!-- =========================================================================
+       CLEAN WEBSITE FOOTER
+       ========================================================================= -->
+  <footer class="bg-white border-t border-slate-200/90 mt-12 no-print">
+    <div class="max-w-site mx-auto px-4 sm:px-6 lg:px-8 py-5 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
+      <div class="flex items-center gap-2">
+        <span class="font-extrabold text-slate-800">Αποθήκη Σπιτιού &amp; Λίστα Αγορών</span>
+        <span>•</span>
+        <span>Αυτόματη αποθήκευση στη συσκευή σας</span>
+      </div>
+      <div class="flex items-center gap-4">
+        <button type="button" onclick="switchSection('inventory')" class="hover:text-teal-700 font-semibold">Αποθήκη</button>
+        <button type="button" onclick="switchSection('shopping')" class="hover:text-teal-700 font-semibold">Λίστα Αγορών</button>
+        <button type="button" onclick="switchSection('categories')" class="hover:text-teal-700 font-semibold">Κατηγορίες</button>
+        <button type="button" onclick="switchSection('settings')" class="hover:text-teal-700 font-semibold">Ρυθμίσεις</button>
+      </div>
+    </div>
+  </footer>
+
+  <!-- =========================================================================
+       MODAL 1: CENTERED WEB DIALOG — ADD / EDIT PRODUCT (max-width: 560px)
+       ========================================================================= -->
+  <div id="itemModal" class="fixed inset-0 z-50 hidden">
+    <div onclick="closeItemModal()" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs transition-opacity"></div>
+
+    <div class="fixed inset-0 flex items-center justify-center p-4 pointer-events-none overflow-y-auto">
+      <div class="animate-modal pointer-events-auto w-full max-w-[560px] bg-white rounded-2xl shadow-2xl border border-slate-200/80 p-6 max-h-[90vh] overflow-y-auto">
+        <div class="flex items-center justify-between pb-3 mb-4 border-b border-slate-100">
+          <h3 id="modalTitle" class="text-lg font-extrabold text-slate-900">Προσθήκη Προϊόντος</h3>
+          <button type="button" onclick="closeItemModal()" class="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors">
+            <i data-lucide="x" class="w-5 h-5"></i>
+          </button>
+        </div>
+
+        <form id="itemForm" onsubmit="saveItem(event)" class="space-y-4">
+          <input type="hidden" id="itemId" />
+
+          <!-- Product Name -->
+          <div>
+            <label for="itemName" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Όνομα Προϊόντος *</label>
+            <input
+              type="text"
+              id="itemName"
+              required
+              placeholder="π.χ. Απορρυπαντικό πλυντηρίου, Γάλα, Σαμπουάν..."
+              class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-500/25 focus:border-teal-600 transition-all"
+            />
+          </div>
+
+          <!-- Category + Inline "+ Νέα" -->
+          <div>
+            <label for="itemCategory" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Κατηγορία</label>
+            <div class="flex items-center gap-2">
+              <select
+                id="itemCategory"
+                class="flex-1 px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-500/25 focus:border-teal-600 transition-all"
+              ></select>
+              <button
+                type="button"
+                onclick="openCategoryEditorModal(null, true)"
+                class="shrink-0 px-3.5 py-2.5 rounded-xl bg-teal-50 hover:bg-teal-100 border border-teal-200 text-teal-800 text-xs font-extrabold transition-all"
+              >
+                + Νέα
+              </button>
+            </div>
+          </div>
+
+          <!-- Stock Status Selector -->
+          <div>
+            <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Κατάσταση Αποθέματος</label>
+            <div class="grid grid-cols-3 gap-2.5">
+              <label class="cursor-pointer">
+                <input type="radio" name="itemStatus" value="in_stock" class="peer sr-only" checked onchange="onModalStatusChange(this.value)">
+                <div class="py-2.5 px-3 rounded-xl border border-slate-200 bg-slate-50 text-center text-xs font-bold text-slate-600 peer-checked:bg-emerald-50 peer-checked:border-emerald-500 peer-checked:text-emerald-800 transition-all">
+                  🟢 Υπάρχει
+                </div>
+              </label>
+              <label class="cursor-pointer">
+                <input type="radio" name="itemStatus" value="low" class="peer sr-only" onchange="onModalStatusChange(this.value)">
+                <div class="py-2.5 px-3 rounded-xl border border-slate-200 bg-slate-50 text-center text-xs font-bold text-slate-600 peer-checked:bg-amber-50 peer-checked:border-amber-500 peer-checked:text-amber-800 transition-all">
+                  🟡 Κοντεύει
+                </div>
+              </label>
+              <label class="cursor-pointer">
+                <input type="radio" name="itemStatus" value="out" class="peer sr-only" onchange="onModalStatusChange(this.value)">
+                <div class="py-2.5 px-3 rounded-xl border border-slate-200 bg-slate-50 text-center text-xs font-bold text-slate-600 peer-checked:bg-rose-50 peer-checked:border-rose-500 peer-checked:text-rose-800 transition-all">
+                  🔴 Τελείωσε
+                </div>
+              </label>
+            </div>
+          </div>
+
+          <!-- Quantity & Unit -->
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label for="itemQuantity" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Ποσότητα</label>
+              <div class="flex items-center bg-slate-50 border border-slate-200 rounded-xl overflow-hidden">
+                <button type="button" onclick="adjustModalQty(-1)" class="w-11 h-10 flex items-center justify-center text-slate-600 hover:bg-slate-200/60 font-bold text-lg">−</button>
+                <input
+                  type="number"
+                  id="itemQuantity"
+                  min="0"
+                  value="2"
+                  oninput="onModalQtyInput(this.value)"
+                  class="w-full text-center bg-transparent text-sm font-extrabold text-slate-900 focus:outline-none"
+                />
+                <button type="button" onclick="adjustModalQty(1)" class="w-11 h-10 flex items-center justify-center text-slate-600 hover:bg-slate-200/60 font-bold text-lg">+</button>
+              </div>
+            </div>
+            <div>
+              <label for="itemUnit" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Μονάδα</label>
+              <select
+                id="itemUnit"
+                class="w-full h-10 px-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-slate-900 focus:bg-white focus:outline-none focus:border-teal-600"
+              >
+                <option value="τεμ.">τεμ. (τεμάχια)</option>
+                <option value="συσκ.">συσκ. (συσκευασία)</option>
+                <option value="μπουκ.">μπουκ. (μπουκάλι)</option>
+                <option value="κουτί">κουτί</option>
+                <option value="κιλό">κιλό</option>
+                <option value="λίτρο">λίτρο</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Notes / Package Size -->
+          <div>
+            <label for="itemNote" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Σημειώσεις / Ποσότητα Συσκευασίας (προαιρετικό)</label>
+            <input
+              type="text"
+              id="itemNote"
+              placeholder="π.χ. Άρωμα λεμόνι, 1.5L, 8άδα 3φυλλο..."
+              class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-500/25 focus:border-teal-600 transition-all"
+            />
+          </div>
+
+          <!-- Barcode Field + Scan Button -->
+          <div>
+            <label for="itemBarcode" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Barcode Προϊόντος (προαιρετικό)</label>
+            <div class="flex items-center gap-2">
+              <div class="relative flex-1">
+                <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+                  <i data-lucide="barcode" class="w-4 h-4"></i>
+                </div>
+                <input
+                  type="text"
+                  id="itemBarcode"
+                  inputmode="numeric"
+                  placeholder="π.χ. 5201234567890"
+                  class="w-full pl-9 pr-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-mono font-semibold text-slate-900 focus:bg-white focus:outline-none focus:border-teal-600"
+                />
+              </div>
+              <button
+                type="button"
+                onclick="openScannerModal('link')"
+                class="shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition-all"
+              >
+                <span>📷</span>
+                <span>Σάρωση</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Expiry Date + OCR Scanner + Quick Duration Pills -->
+          <div class="bg-slate-50 border border-slate-200/80 rounded-xl p-3.5 space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <label for="itemExpiryDate" class="block text-xs font-bold uppercase tracking-wider text-slate-600">
+                📅 Ημερομηνία Λήξης (προαιρετικό)
+              </label>
+              <button
+                type="button"
+                onclick="openExpiryScannerModal('form')"
+                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-extrabold shadow-2xs transition-all"
+              >
+                <span>📷</span>
+                <span>Σάρωση Ημ/νίας (OCR)</span>
+              </button>
+            </div>
+
+            <div class="flex items-center gap-2">
+              <input
+                type="date"
+                id="itemExpiryDate"
+                onchange="onModalExpiryChange(this.value)"
+                class="flex-1 px-3.5 py-2 bg-white border border-slate-200 rounded-xl text-sm font-bold text-slate-900 focus:outline-none focus:border-teal-600"
+              />
+              <button
+                type="button"
+                id="calendarReminderBtn"
+                onclick="downloadProductICSFromModal()"
+                class="hidden shrink-0 px-3 py-2 rounded-xl bg-teal-50 hover:bg-teal-100 border border-teal-200 text-teal-800 text-xs font-extrabold transition-all"
+                title="Προσθήκη υπενθύμισης στο Ημερολόγιο (.ics)"
+              >
+                📅 .ics
+              </button>
+            </div>
+
+            <div class="flex items-center gap-1.5 flex-wrap pt-0.5">
+              <button type="button" onclick="setQuickExpiryOffset(7, 'days')" class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 hover:border-teal-500 text-[11px] font-bold text-slate-700">+7μ</button>
+              <button type="button" onclick="setQuickExpiryOffset(1, 'months')" class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 hover:border-teal-500 text-[11px] font-bold text-slate-700">+1μήν</button>
+              <button type="button" onclick="setQuickExpiryOffset(3, 'months')" class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 hover:border-teal-500 text-[11px] font-bold text-slate-700">+3μήν</button>
+              <button type="button" onclick="setQuickExpiryOffset(6, 'months')" class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 hover:border-teal-500 text-[11px] font-bold text-slate-700">+6μήν</button>
+              <button type="button" onclick="setQuickExpiryOffset(1, 'years')" class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 hover:border-teal-500 text-[11px] font-bold text-slate-700">+1χρ</button>
+              <button type="button" onclick="clearModalExpiryDate()" class="px-2.5 py-1 rounded-lg bg-rose-50 border border-rose-200 hover:bg-rose-100 text-[11px] font-bold text-rose-700">Καθαρισμός</button>
+            </div>
+          </div>
+
+          <!-- Footer Actions -->
+          <div class="pt-2 flex items-center justify-end gap-2.5 border-t border-slate-100">
+            <button
+              type="button"
+              id="deleteItemBtn"
+              onclick="confirmDeleteFromModal()"
+              class="hidden mr-auto px-3.5 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-xs inline-flex items-center gap-1.5 transition-all"
+            >
+              <i data-lucide="trash-2" class="w-4 h-4"></i>
+              <span>Διαγραφή</span>
+            </button>
+            <button
+              type="button"
+              onclick="closeItemModal()"
+              class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs sm:text-sm transition-all"
+            >
+              Ακύρωση
+            </button>
+            <button
+              type="submit"
+              class="px-5 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-bold text-xs sm:text-sm shadow-xs transition-all"
+            >
+              Αποθήκευση Προϊόντος
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       MODAL 2: CENTERED WEB DIALOG — BARCODE SCANNER (max-width: 560px)
+       ========================================================================= -->
+  <div id="scannerModal" class="fixed inset-0 z-50 hidden">
+    <div onclick="closeScannerModal()" class="fixed inset-0 bg-slate-900/65 backdrop-blur-xs transition-opacity"></div>
+
+    <div class="fixed inset-0 flex items-center justify-center p-4 pointer-events-none overflow-y-auto">
+      <div class="animate-modal pointer-events-auto w-full max-w-[560px] bg-white rounded-2xl shadow-2xl border border-slate-200/80 p-6 max-h-[92vh] overflow-y-auto">
+        <!-- Header -->
+        <div class="flex items-center justify-between pb-3 mb-4 border-b border-slate-100">
+          <div class="flex items-center gap-2.5">
+            <div class="w-9 h-9 rounded-xl bg-slate-900 text-white flex items-center justify-center shrink-0">
+              <i data-lucide="scan-barcode" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <h3 id="scannerModalTitle" class="text-base font-extrabold text-slate-900">Σάρωση Barcode Προϊόντος</h3>
+              <p class="text-xs text-slate-500">Ζωντανή κάμερα, ανέβασμα φωτογραφίας ή χειροκίνητος κωδικός</p>
+            </div>
+          </div>
+          <button type="button" onclick="closeScannerModal()" class="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+            <i data-lucide="x" class="w-5 h-5"></i>
+          </button>
+        </div>
+
+        <!-- Mode Tabs -->
+        <div class="grid grid-cols-3 gap-1.5 p-1 bg-slate-100 rounded-xl mb-4">
+          <button
+            type="button"
+            id="scanModeLiveBtn"
+            onclick="setScannerModeTab('live')"
+            class="py-2 px-3 rounded-lg text-xs font-extrabold bg-white text-slate-900 shadow-2xs transition-all"
+          >
+            🎥 Ζωντανή Κάμερα
+          </button>
+          <button
+            type="button"
+            id="scanModePhotoBtn"
+            onclick="setScannerModeTab('photo')"
+            class="py-2 px-3 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition-all"
+          >
+            🖼️ Φωτογραφία
+          </button>
+          <button
+            type="button"
+            id="scanModeManualBtn"
+            onclick="setScannerModeTab('manual')"
+            class="py-2 px-3 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition-all"
+          >
+            ⌨️ Κωδικός
+          </button>
+        </div>
+
+        <!-- Hidden file inputs -->
+        <input type="file" id="barcodeCameraInput" accept="image/*" capture="environment" onchange="handleBarcodeImageFile(event)" class="hidden" />
+        <input type="file" id="barcodeGalleryInput" accept="image/*" onchange="handleBarcodeImageFile(event)" class="hidden" />
+        <div id="qrFileScannerRegion" class="hidden"></div>
+
+        <!-- Processing Overlay -->
+        <div id="scannerProcessingBox" class="hidden rounded-xl bg-slate-900 text-white p-6 mb-4 text-center">
+          <div class="w-10 h-10 border-4 border-emerald-400 border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
+          <p id="scannerProcessingTitle" class="text-sm font-extrabold">🔍 Ανάγνωση barcode...</p>
+          <p id="scannerProcessingSub" class="text-xs text-slate-300 mt-1">Επεξεργασία εικόνας...</p>
+        </div>
+
+        <!-- TAB A: LIVE CAMERA -->
+        <div id="liveScannerPanel" class="space-y-3 mb-2">
+          <!-- Camera Selector Dropdown (if multiple webcams/cameras exist) -->
+          <div id="cameraDeviceSelectRow" class="hidden flex items-center gap-2">
+            <label for="cameraDeviceSelect" class="text-xs font-bold text-slate-600 shrink-0">Κάμερα:</label>
+            <select
+              id="cameraDeviceSelect"
+              onchange="switchCameraDevice(this.value)"
+              class="flex-1 px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-semibold text-slate-800"
+            ></select>
+          </div>
+
+          <div class="relative rounded-xl overflow-hidden bg-slate-900 shadow-inner">
+            <div id="barcodeReader" class="w-full"></div>
+
+            <!-- Targeting Frame + Torch Button -->
+            <div id="scannerTargetOverlay" class="pointer-events-none absolute inset-0 flex flex-col items-center justify-center p-4">
+              <div class="w-[260px] h-[145px] border-2 border-emerald-400/95 rounded-xl shadow-[0_0_0_9999px_rgba(15,23,42,0.48)] relative flex items-center justify-center">
+                <div class="w-11/12 h-0.5 bg-rose-500 shadow-[0_0_8px_rgba(244,63,94,0.9)] animate-pulse"></div>
+              </div>
+              <div class="mt-2.5 flex items-center gap-2">
+                <span class="px-3 py-1 rounded-full bg-slate-900/85 text-white text-[11px] font-semibold">
+                  Κεντράρετε το barcode μπροστά στην κάμερα
+                </span>
+                <button
+                  type="button"
+                  id="torchToggleBtn"
+                  onclick="toggleCameraTorch()"
+                  class="hidden pointer-events-auto px-3 py-1 rounded-full bg-amber-400 text-slate-950 text-[11px] font-extrabold shadow-xs transition-all"
+                >
+                  🔦 Φακός
+                </button>
+              </div>
+            </div>
+
+            <!-- Fallback Box if Webcam is unavailable -->
+            <div id="scannerErrorBox" class="hidden p-6 text-center bg-amber-50 border border-amber-200 rounded-xl">
+              <div class="text-2xl mb-2">📷</div>
+              <h4 class="text-sm font-extrabold text-amber-950 mb-1">Δεν εντοπίστηκε ενεργή κάμερα</h4>
+              <p id="scannerErrorText" class="text-xs text-amber-800 leading-relaxed mb-4">
+                Μπορείτε να ανεβάσετε φωτογραφία της συσκευασίας ή να πληκτρολογήσετε τον αριθμό του barcode.
+              </p>
+              <div class="flex flex-col sm:flex-row items-center justify-center gap-2">
+                <button
+                  type="button"
+                  onclick="triggerGalleryPhotoCapture()"
+                  class="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-extrabold transition-all"
+                >
+                  🖼️ Επιλογή Φωτογραφίας Barcode
+                </button>
+                <button
+                  type="button"
+                  onclick="setScannerModeTab('manual')"
+                  class="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-white border border-amber-300 text-amber-950 text-xs font-bold transition-all"
+                >
+                  ⌨️ Πληκτρολόγηση Κωδικού
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB B: PHOTO / GALLERY -->
+        <div id="photoScannerPanel" class="hidden space-y-3 mb-2">
+          <button
+            type="button"
+            onclick="triggerGalleryPhotoCapture()"
+            class="w-full py-4 px-4 rounded-xl bg-teal-700 hover:bg-teal-800 text-white shadow-xs flex items-center justify-center gap-3 transition-all"
+          >
+            <span class="text-2xl">🖼️</span>
+            <div class="text-left">
+              <div class="text-sm font-extrabold">Ανέβασμα / Επιλογή Φωτογραφίας Barcode</div>
+              <div class="text-xs text-teal-100">Αυτόματη ανάγνωση EAN-13, EAN-8, UPC &amp; Code-128</div>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onclick="triggerCameraPhotoCapture()"
+            class="w-full py-3 px-4 rounded-xl bg-slate-100 hover:bg-slate-200/80 text-slate-800 text-xs font-extrabold flex items-center justify-center gap-2 transition-all"
+          >
+            <span>📸</span>
+            <span>Λήψη Φωτογραφίας από Κάμερα Συσκευής</span>
+          </button>
+        </div>
+
+        <!-- TAB C: MANUAL ENTRY -->
+        <div id="manualScannerPanel" class="hidden mb-2">
+          <form onsubmit="handleManualBarcodeSubmit(event)" class="bg-slate-50 border border-slate-200 rounded-xl p-4">
+            <label for="manualBarcodeInput" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
+              Πληκτρολογήστε τον αριθμό κάτω από τις γραμμές
+            </label>
+            <div class="flex items-center gap-2">
+              <input
+                type="text"
+                id="manualBarcodeInput"
+                inputmode="numeric"
+                placeholder="π.χ. 5201054012345"
+                class="flex-1 px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-mono font-bold text-slate-900 focus:outline-none focus:border-teal-600"
+              />
+              <button
+                type="submit"
+                class="px-5 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs sm:text-sm font-extrabold transition-all"
+              >
+                Αναζήτηση
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       MODAL 3: SCANNED EXISTING ITEM QUICK ACTION CARD ("Βρέθηκε στην Αποθήκη!")
+       ========================================================================= -->
+  <div id="scannedFoundModal" class="fixed inset-0 z-[55] hidden">
+    <div onclick="closeScannedFoundModal()" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs"></div>
+
+    <div class="fixed inset-0 flex items-center justify-center p-4 pointer-events-none overflow-y-auto">
+      <div class="animate-modal pointer-events-auto w-full max-w-[560px] bg-white rounded-2xl shadow-2xl border border-slate-200/80 p-6">
+        <div class="flex items-center justify-between mb-4">
+          <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-extrabold">
+            <span>✅</span>
+            <span>Βρέθηκε στην Αποθήκη!</span>
+          </span>
+          <button type="button" onclick="closeScannedFoundModal()" class="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+            <i data-lucide="x" class="w-5 h-5"></i>
+          </button>
+        </div>
+
+        <div class="bg-slate-50 border border-slate-200/80 rounded-xl p-4 mb-4">
+          <div class="flex items-start justify-between gap-3">
+            <div>
+              <h3 id="foundItemName" class="text-lg font-extrabold text-slate-900">Όνομα Προϊόντος</h3>
+              <p id="foundItemMeta" class="text-xs text-slate-500 mt-0.5">Κατηγορία • Barcode</p>
+            </div>
+            <span id="foundItemStatusBadge" class="shrink-0 px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-100 text-emerald-800">
+              🟢 Υπάρχει
+            </span>
+          </div>
+
+          <div class="mt-3 pt-3 border-t border-slate-200/70 flex items-center justify-between">
+            <span class="text-xs font-semibold text-slate-600">Τρέχον απόθεμα:</span>
+            <span id="foundItemQtyDisplay" class="text-base font-extrabold text-slate-900">2 τεμ.</span>
+          </div>
+
+          <div class="mt-2 pt-2 border-t border-slate-200/70 flex items-center justify-between gap-2">
+            <span id="foundItemExpiryDisplay" class="text-xs font-bold text-slate-600">📅 Χωρίς ημ/νία λήξης</span>
+            <button
+              type="button"
+              onclick="scanExpiryForFoundItem()"
+              class="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-extrabold transition-all"
+            >
+              📷 Σάρωση Λήξης
+            </button>
+          </div>
+        </div>
+
+        <p class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Άμεση Ενημέρωση Αποθέματος</p>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-4">
+          <button type="button" onclick="quickScannedAction('inc')" class="py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold transition-all">
+            +1 Τεμάχιο
+          </button>
+          <button type="button" onclick="quickScannedAction('dec')" class="py-2.5 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold transition-all">
+            −1 Τεμάχιο
+          </button>
+          <button type="button" onclick="quickScannedAction('low')" class="py-2.5 px-3 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-900 text-xs font-extrabold transition-all">
+            🟡 Κοντεύει
+          </button>
+          <button type="button" onclick="quickScannedAction('out')" class="py-2.5 px-3 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-300 text-rose-800 text-xs font-extrabold transition-all">
+            🔴 Τελείωσε
+          </button>
+        </div>
+
+        <div class="flex items-center justify-between pt-3 border-t border-slate-100">
+          <button type="button" onclick="editFoundItemFromModal()" class="text-xs font-bold text-slate-600 hover:text-slate-900">
+            ✏️ Πλήρης Επεξεργασία
+          </button>
+          <button type="button" onclick="closeScannedFoundModal()" class="px-4 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold">
+            Ολοκλήρωση
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       MODAL 4: EXPIRY DATE OCR SCANNER (Tesseract.js, max-width: 560px)
+       ========================================================================= -->
+  <div id="expiryScannerModal" class="fixed inset-0 z-[60] hidden">
+    <div onclick="closeExpiryScannerModal()" class="fixed inset-0 bg-slate-900/65 backdrop-blur-xs"></div>
+
+    <div class="fixed inset-0 flex items-center justify-center p-4 pointer-events-none overflow-y-auto">
+      <div class="animate-modal pointer-events-auto w-full max-w-[560px] bg-white rounded-2xl shadow-2xl border border-slate-200/80 p-6 max-h-[92vh] overflow-y-auto">
+        <div class="flex items-center justify-between pb-3 mb-4 border-b border-slate-100">
+          <div class="flex items-center gap-2.5">
+            <div class="w-9 h-9 rounded-xl bg-amber-500 text-slate-950 flex items-center justify-center text-lg font-extrabold shrink-0">
+              📅
+            </div>
+            <div>
+              <h3 class="text-base font-extrabold text-slate-900">Ανάγνωση Ημερομηνίας Λήξης (OCR)</h3>
+              <p id="expiryScannerSubtitle" class="text-xs text-slate-500">Στοχεύστε ή ανεβάστε φωτογραφία της ημερομηνίας</p>
+            </div>
+          </div>
+          <button type="button" onclick="closeExpiryScannerModal()" class="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+            <i data-lucide="x" class="w-5 h-5"></i>
+          </button>
+        </div>
+
+        <!-- Tabs -->
+        <div class="grid grid-cols-3 gap-1.5 p-1 bg-slate-100 rounded-xl mb-4">
+          <button type="button" id="expModeLiveBtn" onclick="setExpiryScanTab('live')" class="py-2 px-2 rounded-lg text-xs font-extrabold bg-white text-slate-900 shadow-2xs transition-all">
+            🎥 Ζωντανή Κάμερα
+          </button>
+          <button type="button" id="expModePhotoBtn" onclick="setExpiryScanTab('photo')" class="py-2 px-2 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition-all">
+            🖼️ Φωτογραφία
+          </button>
+          <button type="button" id="expModeManualBtn" onclick="setExpiryScanTab('manual')" class="py-2 px-2 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition-all">
+            🗓️ Ημερολόγιο
+          </button>
+        </div>
+
+        <input type="file" id="expiryCameraInput" accept="image/*" capture="environment" onchange="handleExpiryImageFile(event)" class="hidden" />
+        <input type="file" id="expiryGalleryInput" accept="image/*" onchange="handleExpiryImageFile(event)" class="hidden" />
+
+        <!-- OCR Processing State -->
+        <div id="expiryProcessingBox" class="hidden rounded-xl bg-slate-900 text-white p-5 mb-4 text-center">
+          <div class="w-10 h-10 border-4 border-amber-400 border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
+          <p id="expiryProcessingTitle" class="text-sm font-extrabold">🔍 Ανάγνωση ημερομηνίας (OCR)...</p>
+          <p id="expiryProcessingSub" class="text-xs text-slate-300 mt-1">Βελτίωση αντίθεσης εικόνας...</p>
+        </div>
+
+        <!-- Detected Candidate Dates -->
+        <div id="expiryDetectedBox" class="hidden mb-4 bg-emerald-50 border border-emerald-200 rounded-xl p-4 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-extrabold text-emerald-950">✨ Εντοπίστηκαν ημερομηνίες:</span>
+            <span class="text-[11px] font-bold text-emerald-700">Κλικ για εφαρμογή</span>
+          </div>
+          <div id="expiryCandidatesList" class="grid grid-cols-1 gap-2"></div>
+        </div>
+
+        <!-- TAB 1: LIVE CAMERA -->
+        <div id="expLivePanel" class="space-y-3 mb-2">
+          <div class="relative rounded-xl overflow-hidden bg-slate-900 shadow-inner">
+            <video id="expiryVideo" playsinline muted autoplay></video>
+
+            <div id="expiryTargetOverlay" class="pointer-events-none absolute inset-0 flex flex-col items-center justify-center p-4">
+              <div class="w-[270px] h-[84px] border-2 border-amber-400 rounded-xl shadow-[0_0_0_9999px_rgba(15,23,42,0.52)] relative flex items-center justify-center">
+                <span class="text-[10px] font-extrabold uppercase tracking-wider text-amber-300 bg-slate-950/75 px-2 py-0.5 rounded">
+                  DD / MM / YYYY
+                </span>
+              </div>
+              <div class="mt-2.5 flex items-center gap-2">
+                <span class="px-3 py-1 rounded-full bg-slate-900/85 text-white text-[11px] font-semibold">
+                  Ευθυγραμμίστε την ημερομηνία μέσα στο πλαίσιο
+                </span>
+                <button
+                  type="button"
+                  id="expiryTorchBtn"
+                  onclick="toggleExpiryTorch()"
+                  class="hidden pointer-events-auto px-3 py-1 rounded-full bg-amber-400 text-slate-950 text-[11px] font-extrabold shadow-xs"
+                >
+                  🔦 Φακός
+                </button>
+              </div>
+            </div>
+
+            <!-- Fallback if webcam unavailable -->
+            <div id="expiryCameraErrorBox" class="hidden p-6 text-center bg-amber-50 border border-amber-200 rounded-xl">
+              <div class="text-2xl mb-2">📅</div>
+              <h4 class="text-sm font-extrabold text-amber-950 mb-1">Ανεβάστε φωτογραφία της ημερομηνίας</h4>
+              <p class="text-xs text-amber-800 leading-relaxed mb-3">
+                Η ζωντανή κάμερα δεν είναι διαθέσιμη. Επιλέξτε φωτογραφία της συσκευασίας για αυτόματη ανάγνωση OCR:
+              </p>
+              <button
+                type="button"
+                onclick="triggerExpiryGalleryPhoto()"
+                class="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-extrabold transition-all"
+              >
+                🖼️ Επιλογή Φωτογραφίας (OCR)
+              </button>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            id="captureExpiryFrameBtn"
+            onclick="captureAndReadExpiryFrame()"
+            class="w-full py-3 px-4 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-sm font-extrabold shadow-xs flex items-center justify-center gap-2 transition-all"
+          >
+            <span>📸</span>
+            <span>Λήψη &amp; Ανάγνωση Ημερομηνίας</span>
+          </button>
+        </div>
+
+        <!-- TAB 2: PHOTO / GALLERY OCR -->
+        <div id="expPhotoPanel" class="hidden space-y-2.5 mb-2">
+          <button
+            type="button"
+            onclick="triggerExpiryGalleryPhoto()"
+            class="w-full py-4 px-4 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 shadow-xs flex items-center justify-center gap-3 transition-all"
+          >
+            <span class="text-2xl">🖼️</span>
+            <div class="text-left">
+              <div class="text-sm font-extrabold">Ανέβασμα Φωτογραφίας Συσκευασίας</div>
+              <div class="text-xs text-slate-900 font-semibold">Αυτόματη αναγνώριση ελληνικών &amp; διεθνών ημερομηνιών</div>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onclick="triggerExpiryCameraPhoto()"
+            class="w-full py-3 px-4 rounded-xl bg-slate-100 hover:bg-slate-200/80 text-slate-800 text-xs font-extrabold flex items-center justify-center gap-2 transition-all"
+          >
+            <span>📸</span>
+            <span>Λήψη Φωτογραφίας από Κάμερα</span>
+          </button>
+        </div>
+
+        <!-- TAB 3: MANUAL DATE PICKER -->
+        <div id="expManualPanel" class="hidden mb-2">
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3">
+            <label for="manualExpiryDateInput" class="block text-xs font-bold uppercase tracking-wider text-slate-500">
+              Επιλέξτε Ημερομηνία Λήξης
+            </label>
+            <input
+              type="date"
+              id="manualExpiryDateInput"
+              class="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-extrabold text-slate-900 focus:outline-none focus:border-teal-600"
+            />
+            <button
+              type="button"
+              onclick="applyManualExpiryDate()"
+              class="w-full py-2.5 px-4 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs sm:text-sm font-extrabold transition-all"
+            >
+              Εφαρμογή Ημερομηνίας
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       MODAL 5: ADD / EDIT CATEGORY MODAL (24-Emoji Picker, max-width: 560px)
+       ========================================================================= -->
+  <div id="categoryEditorModal" class="fixed inset-0 z-[55] hidden">
+    <div onclick="closeCategoryEditorModal()" class="fixed inset-0 bg-slate-900/55 backdrop-blur-xs"></div>
+
+    <div class="fixed inset-0 flex items-center justify-center p-4 pointer-events-none overflow-y-auto">
+      <div class="animate-modal pointer-events-auto w-full max-w-[560px] bg-white rounded-2xl shadow-2xl border border-slate-200/80 p-6">
+        <div class="flex items-center justify-between pb-3 mb-4 border-b border-slate-100">
+          <h3 id="categoryEditorTitle" class="text-lg font-extrabold text-slate-900">Νέα Κατηγορία</h3>
+          <button type="button" onclick="closeCategoryEditorModal()" class="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+            <i data-lucide="x" class="w-5 h-5"></i>
+          </button>
+        </div>
+
+        <form id="categoryEditorForm" onsubmit="saveCategory(event)" class="space-y-4">
+          <input type="hidden" id="editCategoryId" />
+
+          <div>
+            <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Επιλογή Εικονιδίου (Emoji)</label>
+            <div class="flex items-center gap-3 mb-2.5">
+              <div id="selectedEmojiPreview" class="w-12 h-12 rounded-xl bg-teal-50 border-2 border-teal-600 flex items-center justify-center text-2xl shrink-0">
+                📦
+              </div>
+              <div class="flex-1">
+                <input
+                  type="text"
+                  id="categoryEmojiInput"
+                  maxlength="8"
+                  value="📦"
+                  oninput="syncEmojiPreview(this.value)"
+                  placeholder="Ή πληκτρολογήστε emoji..."
+                  class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-slate-900 focus:bg-white focus:outline-none focus:border-teal-600"
+                />
+              </div>
+            </div>
+
+            <div id="emojiPresetGrid" class="grid grid-cols-8 gap-1.5 p-2.5 bg-slate-50 border border-slate-200 rounded-xl"></div>
+          </div>
+
+          <div>
+            <label for="categoryNameInput" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Όνομα Κατηγορίας *</label>
+            <input
+              type="text"
+              id="categoryNameInput"
+              required
+              maxlength="40"
+              placeholder="π.χ. Κατοικίδια, Φαρμακείο, Κάβα, Κατάψυξη..."
+              class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-slate-900 focus:bg-white focus:outline-none focus:border-teal-600"
+            />
+          </div>
+
+          <div class="pt-2 flex items-center justify-end gap-2.5 border-t border-slate-100">
+            <button
+              type="button"
+              onclick="closeCategoryEditorModal()"
+              class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs sm:text-sm transition-all"
+            >
+              Ακύρωση
+            </button>
+            <button
+              type="submit"
+              class="px-5 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-bold text-xs sm:text-sm shadow-xs transition-all"
+            >
+              Αποθήκευση Κατηγορίας
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       MODAL 6: SAFE CATEGORY DELETE & REASSIGNMENT MODAL
+       ========================================================================= -->
+  <div id="deleteCategoryModal" class="fixed inset-0 z-[60] hidden">
+    <div onclick="closeDeleteCategoryModal()" class="fixed inset-0 bg-slate-900/55 backdrop-blur-xs"></div>
+    <div class="fixed inset-0 flex items-center justify-center p-4 pointer-events-none">
+      <div class="animate-modal pointer-events-auto w-full max-w-md bg-white rounded-2xl shadow-2xl border border-slate-200 p-6">
+        <div class="w-12 h-12 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center mx-auto mb-3">
+          <i data-lucide="folder-sync" class="w-6 h-6"></i>
+        </div>
+        <h4 class="text-base font-extrabold text-slate-900 text-center mb-1">Διαγραφή Κατηγορίας</h4>
+        <p id="deleteCategoryMsg" class="text-xs text-slate-600 text-center leading-relaxed mb-4">
+          Η κατηγορία περιέχει προϊόντα. Επιλέξτε πού θα μεταφερθούν ώστε να μη χαθεί κανένα:
+        </p>
+
+        <div class="mb-4">
+          <label for="reassignTargetCategory" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+            Μεταφορά προϊόντων στην κατηγορία:
+          </label>
+          <select
+            id="reassignTargetCategory"
+            class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-slate-900 focus:bg-white focus:outline-none focus:border-teal-600"
+          ></select>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <button
+            type="button"
+            onclick="closeDeleteCategoryModal()"
+            class="py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-all"
+          >
+            Ακύρωση
+          </button>
+          <button
+            type="button"
+            onclick="executeDeleteCategory()"
+            class="py-2.5 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition-all"
+          >
+            Διαγραφή &amp; Μεταφορά
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       MODAL 7: GENERIC CONFIRMATION DIALOG
+       ========================================================================= -->
+  <div id="confirmModal" class="fixed inset-0 z-[65] hidden">
+    <div onclick="closeConfirmModal()" class="fixed inset-0 bg-slate-900/55 backdrop-blur-xs"></div>
+    <div class="fixed inset-0 flex items-center justify-center p-4 pointer-events-none">
+      <div class="animate-modal pointer-events-auto w-full max-w-sm bg-white rounded-2xl shadow-2xl border border-slate-200 p-6 text-center">
+        <div class="w-12 h-12 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center mx-auto mb-3">
+          <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+        </div>
+        <h4 id="confirmTitle" class="text-base font-extrabold text-slate-900 mb-1">Επιβεβαίωση</h4>
+        <p id="confirmMessage" class="text-xs text-slate-600 leading-relaxed mb-5">Είστε σίγουροι;</p>
+        <div class="grid grid-cols-2 gap-2.5">
+          <button
+            type="button"
+            onclick="closeConfirmModal()"
+            class="py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-all"
+          >
+            Ακύρωση
+          </button>
+          <button
+            type="button"
+            id="confirmActionBtn"
+            class="py-2.5 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition-all"
+          >
+            Επιβεβαίωση
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST NOTIFICATION BANNER -->
+  <div id="toast" class="fixed bottom-6 right-6 z-[75] pointer-events-none opacity-0 translate-y-3 transition-all duration-200 no-print">
+    <div class="bg-slate-900 text-white px-4 py-3 rounded-xl shadow-xl text-xs font-bold flex items-center gap-2.5 max-w-[90vw]">
+      <span id="toastIcon" class="shrink-0">✅</span>
+      <span id="toastText" class="truncate">Αποθηκεύτηκε!</span>
+      <button
+        type="button"
+        id="toastActionBtn"
+        onclick="executeToastAction()"
+        class="hidden pointer-events-auto shrink-0 ml-1 px-2.5 py-1 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-[11px] transition-all"
+      >
+        📷 Λήξη
+      </button>
+      <button
+        type="button"
+        id="toastUndoBtn"
+        onclick="executeToastUndo()"
+        class="hidden pointer-events-auto shrink-0 ml-1 px-2.5 py-1 rounded-lg bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-extrabold text-[11px] transition-all"
+      >
+        Αναίρεση
+      </button>
+    </div>
+  </div>
+
+  <!-- Hidden textarea for safe clipboard fallback -->
+  <textarea id="clipboardHelper" class="sr-only" aria-hidden="true"></textarea>
+
+  <script>
+    // =========================================================================
+    // 1. CONSTANTS, DEFAULT CATEGORIES & STARTER GREEK ITEMS
+    // =========================================================================
+    const ITEMS_STORAGE_KEY = 'apothiki_spitiou_items_v2';
+    const CATEGORIES_STORAGE_KEY = 'apothiki_spitiou_categories_v2';
+    const SETTINGS_STORAGE_KEY = 'apothiki_spitiou_settings_v1';
+    const LEGACY_ITEMS_STORAGE_KEY = 'apothiki_spitiou_items_v1';
+
+    function formatDateToISO(dateObj) {
+      const y = dateObj.getFullYear();
+      const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+      const d = String(dateObj.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function getRelativeISODate(daysOffset) {
+      const d = new Date();
+      d.setHours(12, 0, 0, 0);
+      d.setDate(d.getDate() + daysOffset);
+      return formatDateToISO(d);
+    }
+
+    const PRESET_EMOJIS = [
+      '🧽', '🧴', '🍝', '🥛', '🧻', '🐾',
+      '👶', '💊', '🍷', '☕', '❄️', '🔧',
+      '🌿', '🧼', '🧹', '🍎', '🥩', '🍞',
+      '🍫', '🔋', '🧺', '🕯️', '🎁', '📦'
+    ];
+
+    const DEFAULT_CATEGORIES = [
+      { id: 'cat_cleaning', name: 'Καθαριστικά', icon: '🧽' },
+      { id: 'cat_hygiene', name: 'Προσωπική Υγιεινή', icon: '🧴' },
+      { id: 'cat_pantry', name: 'Τρόφιμα & Ντουλάπι', icon: '🍝' },
+      { id: 'cat_fridge', name: 'Ψυγείο & Πρωινό', icon: '🥛' },
+      { id: 'cat_paper', name: 'Χαρτικά', icon: '🧻' }
+    ];
+
+    const STARTER_ITEMS = [
+      {
+        id: 'item_1',
+        name: 'Υγρό πιάτων',
+        categoryId: 'cat_cleaning',
+        status: 'in_stock',
+        quantity: 2,
+        unit: 'τεμ.',
+        note: 'Άρωμα λεμόνι',
+        barcode: '',
+        expiryDate: '',
+        updatedAt: Date.now()
+      },
+      {
+        id: 'item_2',
+        name: 'Απορρυπαντικό ρούχων',
+        categoryId: 'cat_cleaning',
+        status: 'low',
+        quantity: 1,
+        unit: 'τεμ.',
+        note: 'Υγρό για χρωματιστά 2L',
+        barcode: '',
+        expiryDate: '',
+        updatedAt: Date.now()
+      },
+      {
+        id: 'item_3',
+        name: 'Σαμπουάν',
+        categoryId: 'cat_hygiene',
+        status: 'low',
+        quantity: 1,
+        unit: 'τεμ.',
+        note: 'Καθημερινής χρήσης',
+        barcode: '',
+        expiryDate: '',
+        updatedAt: Date.now()
+      },
+      {
+        id: 'item_4',
+        name: 'Οδοντόκρεμα',
+        categoryId: 'cat_hygiene',
+        status: 'out',
+        quantity: 0,
+        unit: 'τεμ.',
+        note: 'Ολοκληρωμένη προστασία',
+        barcode: '',
+        expiryDate: '',
+        updatedAt: Date.now()
+      },
+      {
+        id: 'item_5',
+        name: 'Χαρτί υγείας',
+        categoryId: 'cat_paper',
+        status: 'in_stock',
+        quantity: 2,
+        unit: 'συσκ.',
+        note: '8άδα ή 10άδα 3φυλλο',
+        barcode: '',
+        expiryDate: '',
+        updatedAt: Date.now()
+      },
+      {
+        id: 'item_6',
+        name: 'Ελαιόλαδο',
+        categoryId: 'cat_pantry',
+        status: 'in_stock',
+        quantity: 2,
+        unit: 'μπουκ.',
+        note: 'Εξαιρετικό παρθένο 1L',
+        barcode: '',
+        expiryDate: getRelativeISODate(180),
+        updatedAt: Date.now()
+      },
+      {
+        id: 'item_7',
+        name: 'Καφές εσπρέσο / φίλτρου',
+        categoryId: 'cat_pantry',
+        status: 'low',
+        quantity: 1,
+        unit: 'τεμ.',
+        note: 'Αλεσμένος 250g',
+        barcode: '',
+        expiryDate: getRelativeISODate(45),
+        updatedAt: Date.now()
+      },
+      {
+        id: 'item_8',
+        name: 'Γάλα φρέσκο',
+        categoryId: 'cat_fridge',
+        status: 'in_stock',
+        quantity: 2,
+        unit: 'τεμ.',
+        note: 'Πλήρες 1.5L',
+        barcode: '',
+        expiryDate: getRelativeISODate(3),
+        updatedAt: Date.now()
+      }
+    ];
+
+    // =========================================================================
+    // 2. APPLICATION STATE
+    // =========================================================================
+    let state = {
+      categories: [],
+      items: [],
+      expiryWarningDays: 7,
+      activeSection: 'inventory', // 'inventory' | 'shopping' | 'categories' | 'settings'
+      viewMode: 'grid', // 'grid' | 'table'
+      sortBy: 'priority', // 'priority' | 'expiry' | 'alpha' | 'category'
+      searchQuery: '',
+      statusFilter: 'all', // 'all' | 'expiring' | 'in_stock' | 'low' | 'out'
+      categoryFilter: 'all', // 'all' | categoryId
+      pendingConfirmCallback: null,
+      pendingUndoCallback: null,
+      pendingToastActionCallback: null,
+      categorySelectAfterCreate: false,
+      deletingCategoryId: null,
+      // Barcode Scanner State
+      scannerInstance: null,
+      scannerMode: 'main', // 'main' | 'link'
+      scanTab: 'live',
+      isProcessingScan: false,
+      torchEnabled: false,
+      scannedFoundItemId: null,
+      // Expiry OCR Scanner State
+      expiryScannerTarget: 'form', // 'form' | itemId
+      expiryScanTab: 'live',
+      expiryStream: null,
+      expiryTorchEnabled: false,
+      isProcessingExpiryOCR: false
+    };
+
+    // =========================================================================
+    // 3. INITIALIZATION & STORAGE
+    // =========================================================================
+    function initApp() {
+      loadFromStorage();
+      renderEmojiGrid();
+      populateCategoryDropdown();
+      renderAll();
+      checkAndTriggerBrowserExpiryNotification();
+      lucide.createIcons();
+    }
+
+    function loadFromStorage() {
+      try {
+        const rawSettings = localStorage.getItem(SETTINGS_STORAGE_KEY);
+        if (rawSettings) {
+          const parsedSettings = JSON.parse(rawSettings);
+          if (parsedSettings && [3, 5, 7, 14, 30].includes(Number(parsedSettings.expiryWarningDays))) {
+            state.expiryWarningDays = Number(parsedSettings.expiryWarningDays);
+          }
+          if (parsedSettings && ['grid', 'table'].includes(parsedSettings.viewMode)) {
+            state.viewMode = parsedSettings.viewMode;
+          }
+        }
+
+        const rawCats = localStorage.getItem(CATEGORIES_STORAGE_KEY);
+        if (rawCats !== null) {
+          const parsedCats = JSON.parse(rawCats);
+          state.categories = Array.isArray(parsedCats) && parsedCats.length > 0
+            ? parsedCats
+            : JSON.parse(JSON.stringify(DEFAULT_CATEGORIES));
+        } else {
+          state.categories = JSON.parse(JSON.stringify(DEFAULT_CATEGORIES));
+        }
+
+        const rawItems = localStorage.getItem(ITEMS_STORAGE_KEY);
+        if (rawItems !== null) {
+          const parsedItems = JSON.parse(rawItems);
+          state.items = Array.isArray(parsedItems) ? parsedItems : [];
+        } else {
+          const legacyRaw = localStorage.getItem(LEGACY_ITEMS_STORAGE_KEY);
+          if (legacyRaw !== null) {
+            const legacyItems = JSON.parse(legacyRaw);
+            state.items = Array.isArray(legacyItems)
+              ? legacyItems.map(migrateLegacyItem)
+              : JSON.parse(JSON.stringify(STARTER_ITEMS));
+          } else {
+            state.items = JSON.parse(JSON.stringify(STARTER_ITEMS));
+          }
+        }
+
+        const fallbackCatId = state.categories[0]?.id || 'cat_pantry';
+        state.items = state.items.map(item => ({
+          ...item,
+          expiryDate: item.expiryDate || '',
+          categoryId: state.categories.some(c => c.id === item.categoryId) ? item.categoryId : fallbackCatId
+        }));
+
+        saveToStorage();
+      } catch (err) {
+        console.error('Error loading localStorage:', err);
+        state.categories = JSON.parse(JSON.stringify(DEFAULT_CATEGORIES));
+        state.items = JSON.parse(JSON.stringify(STARTER_ITEMS));
+      }
+    }
+
+    function migrateLegacyItem(item) {
+      if (item.categoryId) return item;
+      const label = (item.category || '').toLowerCase();
+      let mappedId = 'cat_pantry';
+      if (label.includes('καθαριστ')) mappedId = 'cat_cleaning';
+      else if (label.includes('υγιειν')) mappedId = 'cat_hygiene';
+      else if (label.includes('ψυγεί')) mappedId = 'cat_fridge';
+      else if (label.includes('χαρτικ')) mappedId = 'cat_paper';
+      return { ...item, categoryId: mappedId };
+    }
+
+    function saveToStorage() {
+      try {
+        localStorage.setItem(CATEGORIES_STORAGE_KEY, JSON.stringify(state.categories));
+        localStorage.setItem(ITEMS_STORAGE_KEY, JSON.stringify(state.items));
+        localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify({
+          expiryWarningDays: state.expiryWarningDays,
+          viewMode: state.viewMode
+        }));
+      } catch (err) {
+        console.error('Error saving to localStorage:', err);
+        showToast('Σφάλμα αποθήκευσης στον browser', '⚠️');
+      }
+    }
+
+    function getCategoryMeta(categoryId) {
+      const found = state.categories.find(c => c.id === categoryId);
+      if (found) return found;
+      return state.categories[0] || { id: 'cat_default', name: 'Γενικά', icon: '📦' };
+    }
+
+    function getExpiryInfo(expiryDateStr) {
+      if (!expiryDateStr || !/^\d{4}-\d{2}-\d{2}$/.test(expiryDateStr)) {
+        return null;
+      }
+      const [y, m, d] = expiryDateStr.split('-').map(Number);
+      const expDate = new Date(y, m - 1, d, 12, 0, 0, 0);
+      if (isNaN(expDate.getTime())) return null;
+
+      const today = new Date();
+      today.setHours(12, 0, 0, 0);
+
+      const diffDays = Math.round((expDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+      const formatted = `${String(d).padStart(2, '0')}/${String(m).padStart(2, '0')}/${y}`;
+
+      if (diffDays < 0) {
+        const absDays = Math.abs(diffDays);
+        return {
+          level: 'expired',
+          diffDays,
+          formatted,
+          badgeText: absDays === 1 ? '🔴 Έληξε χθες' : `🔴 Έληξε πριν ${absDays}μ`,
+          badgeClass: 'bg-rose-100 text-rose-800 border border-rose-200'
+        };
+      }
+      if (diffDays === 0) {
+        return {
+          level: 'expired',
+          diffDays: 0,
+          formatted,
+          badgeText: '🔴 Λήγει σήμερα!',
+          badgeClass: 'bg-rose-100 text-rose-800 border border-rose-200'
+        };
+      }
+      if (diffDays <= state.expiryWarningDays) {
+        return {
+          level: 'soon',
+          diffDays,
+          formatted,
+          badgeText: diffDays === 1 ? '🟠 Λήγει αύριο!' : `🟠 Λήγει σε ${diffDays}μ`,
+          badgeClass: 'bg-amber-100 text-amber-900 border border-amber-300'
+        };
+      }
+      return {
+        level: 'ok',
+        diffDays,
+        formatted,
+        badgeText: `📅 ${formatted}`,
+        badgeClass: 'bg-slate-100 text-slate-600'
+      };
+    }
+
+    // =========================================================================
+    // 4. MASTER RENDERING ENGINE
+    // =========================================================================
+    function renderAll() {
+      updateKPIAndSidebarCounts();
+      renderSidebarCategories();
+      populateCategoryDropdown();
+      renderInventoryContent();
+      renderShoppingSection();
+      renderCategoriesSection();
+      updateSettingsUI();
+      lucide.createIcons();
+    }
+
+    function updateKPIAndSidebarCounts() {
+      const totalCount = state.items.length;
+      const inStockCount = state.items.filter(i => i.status === 'in_stock').length;
+      const lowCount = state.items.filter(i => i.status === 'low').length;
+      const outCount = state.items.filter(i => i.status === 'out').length;
+      const needBuyCount = lowCount + outCount;
+
+      const expiredItems = state.items.filter(i => getExpiryInfo(i.expiryDate)?.level === 'expired');
+      const soonItems = state.items.filter(i => getExpiryInfo(i.expiryDate)?.level === 'soon');
+      const expiringTotal = expiredItems.length + soonItems.length;
+
+      // Top Navbar Badges
+      document.getElementById('navBadgeInventory').textContent = totalCount;
+      document.getElementById('navBadgeShopping').textContent = needBuyCount;
+
+      // 4 KPI Cards
+      document.getElementById('kpiTotal').textContent = totalCount;
+      document.getElementById('kpiInStock').textContent = inStockCount;
+      document.getElementById('kpiNeedBuy').textContent = needBuyCount;
+      document.getElementById('kpiNeedBuySub').textContent = `${outCount} τελείωσαν • ${lowCount} κοντεύουν`;
+      document.getElementById('kpiExpiring').textContent = expiringTotal;
+      document.getElementById('kpiExpiringSub').textContent =
+        expiringTotal === 0 ? 'Όλα τα είδη είναι φρέσκα' : `${expiredItems.length} ληγμένα • ${soonItems.length} σύντομα`;
+
+      // Sidebar Status Counters
+      document.getElementById('sideCountAll').textContent = totalCount;
+      document.getElementById('sideCountInStock').textContent = inStockCount;
+      document.getElementById('sideCountLow').textContent = lowCount;
+      document.getElementById('sideCountOut').textContent = outCount;
+      document.getElementById('sideCountExpiring').textContent = expiringTotal;
+
+      // Highlight active sidebar status button
+      document.querySelectorAll('.sidebar-status-btn').forEach(btn => {
+        const val = btn.getAttribute('data-status-btn');
+        if (val === state.statusFilter) {
+          btn.className = 'sidebar-status-btn w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-bold bg-slate-900 text-white shadow-2xs transition-all';
+        } else {
+          btn.className = 'sidebar-status-btn w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-all';
+        }
+      });
+
+      // Expiry Alert Banner
+      const alertBanner = document.getElementById('expiryAlertBanner');
+      if (expiringTotal > 0) {
+        alertBanner.classList.remove('hidden');
+        const titleEl = document.getElementById('expiryAlertTitle');
+        const subEl = document.getElementById('expiryAlertSub');
+        if (expiredItems.length > 0 && soonItems.length > 0) {
+          titleEl.textContent = `${expiredItems.length} ληγμένα & ${soonItems.length} προϊόντα λήγουν σύντομα!`;
+        } else if (expiredItems.length > 0) {
+          titleEl.textContent = expiredItems.length === 1 ? '1 προϊόν έχει λήξει!' : `${expiredItems.length} προϊόντα έχουν λήξει!`;
+        } else {
+          titleEl.textContent = soonItems.length === 1 ? '1 προϊόν λήγει σύντομα!' : `${soonItems.length} προϊόντα λήγουν σύντομα!`;
+        }
+        subEl.textContent = [...expiredItems, ...soonItems].slice(0, 4).map(i => i.name).join(' • ');
+      } else {
+        alertBanner.classList.add('hidden');
+      }
+
+      // View mode toggle styling
+      const gridBtn = document.getElementById('viewModeGridBtn');
+      const tableBtn = document.getElementById('viewModeTableBtn');
+      if (state.viewMode === 'grid') {
+        gridBtn.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-extrabold bg-white text-slate-900 shadow-2xs transition-all';
+        tableBtn.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition-all';
+      } else {
+        tableBtn.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-extrabold bg-white text-slate-900 shadow-2xs transition-all';
+        gridBtn.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition-all';
+      }
+    }
+
+    function renderSidebarCategories() {
+      const container = document.getElementById('sidebarCategoriesList');
+      if (!container) return;
+
+      if (state.categoryFilter !== 'all' && !state.categories.some(c => c.id === state.categoryFilter)) {
+        state.categoryFilter = 'all';
+      }
+
+      const allActive = state.categoryFilter === 'all';
+      let html = `
+        <button
+          type="button"
+          onclick="setCategoryFilter('all')"
+          class="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs transition-all ${
+            allActive
+              ? 'bg-teal-700 text-white font-bold shadow-2xs'
+              : 'text-slate-700 hover:bg-slate-50 font-semibold'
+          }"
+        >
+          <span>🗂️ Όλες οι κατηγορίες</span>
+          <span class="px-2 py-0.5 rounded-full text-[11px] ${allActive ? 'bg-teal-800 text-teal-100' : 'bg-slate-100 text-slate-600 font-bold'}">${state.items.length}</span>
+        </button>
+      `;
+
+      state.categories.forEach(cat => {
+        const isActive = state.categoryFilter === cat.id;
+        const count = state.items.filter(i => i.categoryId === cat.id).length;
+        html += `
+          <button
+            type="button"
+            onclick="setCategoryFilter('${escapeHtml(cat.id)}')"
+            class="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs transition-all ${
+              isActive
+                ? 'bg-teal-700 text-white font-bold shadow-2xs'
+                : 'text-slate-700 hover:bg-slate-50 font-semibold'
+            }"
+          >
+            <span class="truncate flex items-center gap-2">
+              <span>${escapeHtml(cat.icon)}</span>
+              <span class="truncate">${escapeHtml(cat.name)}</span>
+            </span>
+            <span class="shrink-0 px-2 py-0.5 rounded-full text-[11px] ${isActive ? 'bg-teal-800 text-teal-100' : 'bg-slate-100 text-slate-600 font-bold'}">${count}</span>
+          </button>
+        `;
+      });
+
+      container.innerHTML = html;
+    }
+
+    function getFilteredAndSortedItems() {
+      const query = state.searchQuery.trim().toLowerCase();
+
+      const filtered = state.items.filter(item => {
+        if (state.statusFilter === 'expiring') {
+          const exp = getExpiryInfo(item.expiryDate);
+          if (!exp || (exp.level !== 'expired' && exp.level !== 'soon')) return false;
+        } else if (state.statusFilter !== 'all' && item.status !== state.statusFilter) {
+          return false;
+        }
+
+        if (state.categoryFilter !== 'all' && item.categoryId !== state.categoryFilter) {
+          return false;
+        }
+
+        if (query) {
+          const cat = getCategoryMeta(item.categoryId);
+          const exp = getExpiryInfo(item.expiryDate);
+          const haystack = `${item.name} ${item.note || ''} ${item.barcode || ''} ${exp ? exp.formatted : ''} ${cat.name}`.toLowerCase();
+          if (!haystack.includes(query)) return false;
+        }
+        return true;
+      });
+
+      // Sort logic
+      if (state.sortBy === 'expiry' || state.statusFilter === 'expiring') {
+        filtered.sort((a, b) => {
+          const da = getExpiryInfo(a.expiryDate)?.diffDays ?? 99999;
+          const db = getExpiryInfo(b.expiryDate)?.diffDays ?? 99999;
+          if (da !== db) return da - db;
+          return a.name.localeCompare(b.name, 'el');
+        });
+      } else if (state.sortBy === 'alpha') {
+        filtered.sort((a, b) => a.name.localeCompare(b.name, 'el'));
+      } else if (state.sortBy === 'category') {
+        filtered.sort((a, b) => {
+          const ca = getCategoryMeta(a.categoryId).name;
+          const cb = getCategoryMeta(b.categoryId).name;
+          const cmp = ca.localeCompare(cb, 'el');
+          return cmp !== 0 ? cmp : a.name.localeCompare(b.name, 'el');
+        });
+      } else {
+        // Default: priority (out -> low -> in_stock)
+        const priority = { out: 0, low: 1, in_stock: 2 };
+        filtered.sort((a, b) => {
+          if (priority[a.status] !== priority[b.status]) {
+            return priority[a.status] - priority[b.status];
+          }
+          return a.name.localeCompare(b.name, 'el');
+        });
+      }
+
+      return filtered;
+    }
+
+    function renderInventoryContent() {
+      const container = document.getElementById('inventoryContentContainer');
+      const countLabel = document.getElementById('resultsCountLabel');
+      const resetBtn = document.getElementById('resetFiltersBtn');
+      if (!container) return;
+
+      const items = getFilteredAndSortedItems();
+      const hasActiveFilters = state.statusFilter !== 'all' || state.categoryFilter !== 'all' || state.searchQuery.trim() !== '';
+
+      countLabel.textContent = items.length === 1
+        ? 'Βρέθηκε 1 προϊόν'
+        : `Εμφάνιση ${items.length} από ${state.items.length} προϊόντα`;
+      resetBtn.classList.toggle('hidden', !hasActiveFilters);
+
+      if (items.length === 0) {
+        container.innerHTML = `
+          <div class="bg-white border border-slate-200/90 rounded-2xl p-12 text-center shadow-card">
+            <div class="w-14 h-14 rounded-2xl bg-slate-100 text-slate-500 flex items-center justify-center mx-auto mb-3 text-2xl">
+              ${state.statusFilter === 'expiring' ? '🎉' : '📦'}
+            </div>
+            <h3 class="text-base font-extrabold text-slate-900 mb-1">
+              ${state.statusFilter === 'expiring' ? 'Κανένα προϊόν δεν λήγει σύντομα!' : 'Δεν βρέθηκαν προϊόντα'}
+            </h3>
+            <p class="text-xs sm:text-sm text-slate-500 max-w-md mx-auto mb-5">
+              ${hasActiveFilters ? 'Δοκιμάστε διαφορετική αναζήτηση ή καθαρίστε τα ενεργά φίλτρα.' : 'Ξεκινήστε προσθέτοντας προϊόντα ή σκανάροντας ένα barcode.'}
+            </p>
+            <div class="flex items-center justify-center gap-2.5">
+              ${hasActiveFilters ? `
+                <button type="button" onclick="resetAllFilters()" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold">
+                  Καθαρισμός Φίλτρων
+                </button>
+              ` : ''}
+              <button type="button" onclick="openItemModal()" class="px-4 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold">
+                + Προσθήκη Προϊόντος
+              </button>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      if (state.viewMode === 'table') {
+        renderInventoryTable(container, items);
+      } else {
+        renderInventoryGrid(container, items);
+      }
+    }
+
+    function renderInventoryGrid(container, items) {
+      container.innerHTML = `
+        <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+          ${items.map(item => {
+            const cat = getCategoryMeta(item.categoryId);
+            const expInfo = getExpiryInfo(item.expiryDate);
+            const borderColor =
+              item.status === 'out'
+                ? '#ef4444'
+                : expInfo?.level === 'expired'
+                ? '#e11d48'
+                : item.status === 'low' || expInfo?.level === 'soon'
+                ? '#f59e0b'
+                : '#10b981';
+
+            return `
+              <article
+                style="border-top: 3px solid ${borderColor};"
+                class="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-card hover:shadow-card-hover transition-all flex flex-col justify-between gap-3.5"
+              >
+                <div>
+                  <!-- Top Badges & Edit Actions -->
+                  <div class="flex items-start justify-between gap-2 mb-2">
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                      <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-slate-100 text-slate-700 text-[11px] font-bold">
+                        <span>${escapeHtml(cat.icon)}</span>
+                        <span>${escapeHtml(cat.name)}</span>
+                      </span>
+                      ${expInfo ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-extrabold ${expInfo.badgeClass}">${escapeHtml(expInfo.badgeText)}</span>` : ''}
+                    </div>
+
+                    <div class="flex items-center gap-1 shrink-0">
+                      ${expInfo ? `
+                        <button
+                          type="button"
+                          onclick="downloadProductICS('${escapeHtml(item.id)}')"
+                          class="p-1.5 rounded-lg text-teal-700 hover:bg-teal-50 transition-colors"
+                          title="Προσθήκη υπενθύμισης στο Ημερολόγιο (.ics)"
+                        >
+                          <span class="text-sm">📅</span>
+                        </button>
+                      ` : ''}
+                      <button
+                        type="button"
+                        onclick="openItemModal('${escapeHtml(item.id)}')"
+                        class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
+                        title="Επεξεργασία προϊόντος"
+                      >
+                        <i data-lucide="pencil" class="w-4 h-4"></i>
+                      </button>
+                    </div>
+                  </div>
+
+                  <!-- Product Name & Note -->
+                  <h3 class="text-base font-extrabold text-slate-900 leading-snug break-words">${escapeHtml(item.name)}</h3>
+                  <div class="flex items-center gap-2 flex-wrap mt-1">
+                    ${item.note ? `<p class="text-xs text-slate-500 break-words">${escapeHtml(item.note)}</p>` : ''}
+                    ${item.barcode ? `<span class="text-[10px] font-mono text-slate-500 bg-slate-50 px-1.5 py-0.5 rounded border border-slate-200/80">#${escapeHtml(item.barcode)}</span>` : ''}
+                  </div>
+                </div>
+
+                <!-- Bottom Controls: Status Pills + Quantity Stepper -->
+                <div class="pt-3 border-t border-slate-100 flex items-center justify-between gap-2 flex-wrap">
+                  <div class="inline-flex items-center gap-1 bg-slate-100 p-1 rounded-xl">
+                    <button
+                      type="button"
+                      onclick="updateItemStatus('${escapeHtml(item.id)}', 'in_stock')"
+                      class="px-2 py-1 rounded-lg text-[11px] font-extrabold transition-all ${
+                        item.status === 'in_stock' ? 'bg-emerald-600 text-white shadow-2xs' : 'text-slate-600 hover:text-slate-900'
+                      }"
+                    >
+                      🟢 Υπάρχει
+                    </button>
+                    <button
+                      type="button"
+                      onclick="updateItemStatus('${escapeHtml(item.id)}', 'low')"
+                      class="px-2 py-1 rounded-lg text-[11px] font-extrabold transition-all ${
+                        item.status === 'low' ? 'bg-amber-500 text-white shadow-2xs' : 'text-slate-600 hover:text-slate-900'
+                      }"
+                    >
+                      🟡 Κοντεύει
+                    </button>
+                    <button
+                      type="button"
+                      onclick="updateItemStatus('${escapeHtml(item.id)}', 'out')"
+                      class="px-2 py-1 rounded-lg text-[11px] font-extrabold transition-all ${
+                        item.status === 'out' ? 'bg-rose-600 text-white shadow-2xs' : 'text-slate-600 hover:text-slate-900'
+                      }"
+                    >
+                      🔴 Τελείωσε
+                    </button>
+                  </div>
+
+                  <div class="inline-flex items-center gap-1 bg-slate-50 border border-slate-200/90 rounded-xl p-0.5">
+                    <button
+                      type="button"
+                      onclick="changeItemQuantity('${escapeHtml(item.id)}', -1)"
+                      aria-label="Μείωση ποσότητας"
+                      class="w-7 h-7 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 flex items-center justify-center text-slate-700 font-extrabold text-sm"
+                    >
+                      −
+                    </button>
+                    <span class="px-2 text-xs font-extrabold text-slate-900 min-w-[52px] text-center">
+                      ${item.quantity} ${escapeHtml(item.unit || 'τεμ.')}
+                    </span>
+                    <button
+                      type="button"
+                      onclick="changeItemQuantity('${escapeHtml(item.id)}', 1)"
+                      aria-label="Αύξηση ποσότητας"
+                      class="w-7 h-7 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 flex items-center justify-center text-slate-700 font-extrabold text-sm"
+                    >
+                      +
+                    </button>
+                  </div>
+                </div>
+              </article>
+            `;
+          }).join('')}
+        </div>
+      `;
+    }
+
+    function renderInventoryTable(container, items) {
+      container.innerHTML = `
+        <div class="bg-white border border-slate-200/90 rounded-2xl shadow-card overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-slate-50/90 border-b border-slate-200 text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
+                  <th class="py-3.5 px-4">Προϊόν</th>
+                  <th class="py-3.5 px-4">Κατηγορία</th>
+                  <th class="py-3.5 px-4">Ποσότητα</th>
+                  <th class="py-3.5 px-4">Ημ. Λήξης</th>
+                  <th class="py-3.5 px-4">Κατάσταση</th>
+                  <th class="py-3.5 px-4 text-right">Ενέργειες</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100 text-xs sm:text-sm">
+                ${items.map(item => {
+                  const cat = getCategoryMeta(item.categoryId);
+                  const expInfo = getExpiryInfo(item.expiryDate);
+
+                  return `
+                    <tr class="hover:bg-slate-50/70 transition-colors">
+                      <td class="py-3.5 px-4">
+                        <div class="font-extrabold text-slate-900">${escapeHtml(item.name)}</div>
+                        <div class="flex items-center gap-2 mt-0.5">
+                          ${item.note ? `<span class="text-xs text-slate-500">${escapeHtml(item.note)}</span>` : ''}
+                          ${item.barcode ? `<span class="text-[10px] font-mono text-slate-500 bg-slate-100 px-1.5 py-0.2 rounded">#${escapeHtml(item.barcode)}</span>` : ''}
+                        </div>
+                      </td>
+
+                      <td class="py-3.5 px-4 whitespace-nowrap">
+                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold">
+                          <span>${escapeHtml(cat.icon)}</span>
+                          <span>${escapeHtml(cat.name)}</span>
+                        </span>
+                      </td>
+
+                      <td class="py-3.5 px-4 whitespace-nowrap">
+                        <div class="inline-flex items-center gap-1 bg-slate-50 border border-slate-200 rounded-xl p-0.5">
+                          <button type="button" onclick="changeItemQuantity('${escapeHtml(item.id)}', -1)" class="w-7 h-7 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 font-extrabold text-slate-700">−</button>
+                          <span class="px-2 text-xs font-extrabold text-slate-900 min-w-[54px] text-center">${item.quantity} ${escapeHtml(item.unit || 'τεμ.')}</span>
+                          <button type="button" onclick="changeItemQuantity('${escapeHtml(item.id)}', 1)" class="w-7 h-7 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 font-extrabold text-slate-700">+</button>
+                        </div>
+                      </td>
+
+                      <td class="py-3.5 px-4 whitespace-nowrap">
+                        ${expInfo
+                          ? `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-extrabold ${expInfo.badgeClass}">${escapeHtml(expInfo.badgeText)}</span>`
+                          : `<span class="text-xs text-slate-400">—</span>`
+                        }
+                      </td>
+
+                      <td class="py-3.5 px-4 whitespace-nowrap">
+                        <div class="inline-flex items-center gap-1 bg-slate-100 p-1 rounded-xl">
+                          <button
+                            type="button"
+                            onclick="updateItemStatus('${escapeHtml(item.id)}', 'in_stock')"
+                            class="px-2 py-1 rounded-lg text-[11px] font-extrabold transition-all ${
+                              item.status === 'in_stock' ? 'bg-emerald-600 text-white shadow-2xs' : 'text-slate-600 hover:text-slate-900'
+                            }"
+                          >
+                            🟢 Υπάρχει
+                          </button>
+                          <button
+                            type="button"
+                            onclick="updateItemStatus('${escapeHtml(item.id)}', 'low')"
+                            class="px-2 py-1 rounded-lg text-[11px] font-extrabold transition-all ${
+                              item.status === 'low' ? 'bg-amber-500 text-white shadow-2xs' : 'text-slate-600 hover:text-slate-900'
+                            }"
+                          >
+                            🟡 Κοντεύει
+                          </button>
+                          <button
+                            type="button"
+                            onclick="updateItemStatus('${escapeHtml(item.id)}', 'out')"
+                            class="px-2 py-1 rounded-lg text-[11px] font-extrabold transition-all ${
+                              item.status === 'out' ? 'bg-rose-600 text-white shadow-2xs' : 'text-slate-600 hover:text-slate-900'
+                            }"
+                          >
+                            🔴 Τελείωσε
+                          </button>
+                        </div>
+                      </td>
+
+                      <td class="py-3.5 px-4 whitespace-nowrap text-right">
+                        <div class="inline-flex items-center gap-1">
+                          ${expInfo ? `
+                            <button
+                              type="button"
+                              onclick="downloadProductICS('${escapeHtml(item.id)}')"
+                              class="p-2 rounded-lg text-teal-700 hover:bg-teal-50"
+                              title="Υπενθύμιση Ημερολογίου (.ics)"
+                            >
+                              📅
+                            </button>
+                          ` : ''}
+                          <button
+                            type="button"
+                            onclick="openItemModal('${escapeHtml(item.id)}')"
+                            class="p-2 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100"
+                            title="Επεξεργασία"
+                          >
+                            <i data-lucide="pencil" class="w-4 h-4"></i>
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 5. SHOPPING LIST SECTION RENDERING
+    // =========================================================================
+    function renderShoppingSection() {
+      const container = document.getElementById('shoppingListContainer');
+      const subtitle = document.getElementById('shoppingSubtitle');
+      if (!container) return;
+
+      const outItems = state.items.filter(i => i.status === 'out').sort((a, b) => a.name.localeCompare(b.name, 'el'));
+      const lowItems = state.items.filter(i => i.status === 'low').sort((a, b) => a.name.localeCompare(b.name, 'el'));
+      const totalNeeded = outItems.length + lowItems.length;
+
+      subtitle.textContent = totalNeeded === 0
+        ? 'Όλα τα είδη της αποθήκης σας είναι σε επάρκεια!'
+        : `${outItems.length} τελείωσαν εντελώς • ${lowItems.length} κοντεύουν να τελειώσουν`;
+
+      if (totalNeeded === 0) {
+        container.innerHTML = `
+          <div class="bg-white border border-slate-200/90 rounded-2xl p-12 text-center shadow-card">
+            <div class="w-14 h-14 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center mx-auto mb-3 text-2xl">
+              🎉
+            </div>
+            <h3 class="text-base font-extrabold text-slate-900 mb-1">Η λίστα αγορών είναι άδεια!</h3>
+            <p class="text-xs sm:text-sm text-slate-500 mb-4">
+              Δεν λείπει τίποτα αυτή τη στιγμή. Όταν κάποιο προϊόν σημειωθεί ως «🟡 Κοντεύει» ή «🔴 Τελείωσε», θα εμφανιστεί αυτόματα εδώ.
+            </p>
+            <button type="button" onclick="switchSection('inventory')" class="px-4 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold">
+              Επιστροφή στην Αποθήκη
+            </button>
+          </div>
+        `;
+        return;
+      }
+
+      const renderGroup = (title, badgeClass, itemsList, isOut) => {
+        if (itemsList.length === 0) return '';
+        return `
+          <div class="space-y-3">
+            <div class="flex items-center gap-2">
+              <span class="px-3 py-1 rounded-xl text-xs font-extrabold ${badgeClass}">${title} (${itemsList.length})</span>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+              ${itemsList.map(item => {
+                const cat = getCategoryMeta(item.categoryId);
+                return `
+                  <div
+                    style="border-left: 4px solid ${isOut ? '#ef4444' : '#f59e0b'};"
+                    class="print-card bg-white border border-slate-200/90 rounded-2xl p-4 shadow-card flex items-center justify-between gap-3"
+                  >
+                    <div class="min-w-0 flex-1">
+                      <div class="flex items-center gap-1.5 mb-1">
+                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-slate-100 text-slate-600 text-[11px] font-bold">
+                          <span>${escapeHtml(cat.icon)}</span>
+                          <span>${escapeHtml(cat.name)}</span>
+                        </span>
+                      </div>
+                      <h4 class="text-sm sm:text-base font-extrabold text-slate-900 break-words">${escapeHtml(item.name)}</h4>
+                      ${item.note ? `<p class="text-xs text-slate-500 mt-0.5 break-words">${escapeHtml(item.note)}</p>` : ''}
+                    </div>
+
+                    <button
+                      type="button"
+                      onclick="markItemPurchased('${escapeHtml(item.id)}')"
+                      class="no-print shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-2xs transition-all"
+                    >
+                      <span>✓ Αγοράστηκε</span>
+                    </button>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `;
+      };
+
+      container.innerHTML =
+        renderGroup('🔴 Τελείωσαν — Άμεση Αγορά', 'bg-rose-100 text-rose-800', outItems, true) +
+        renderGroup('🟡 Κοντεύουν να Τελειώσουν', 'bg-amber-100 text-amber-900', lowItems, false);
+    }
+
+    function printShoppingList() {
+      const dateEl = document.getElementById('printShoppingDate');
+      if (dateEl) {
+        dateEl.textContent = `Ημερομηνία εκτύπωσης: ${new Date().toLocaleDateString('el-GR')}`;
+      }
+      window.print();
+    }
+
+    // =========================================================================
+    // 6. CATEGORIES PAGE RENDERING & CRUD
+    // =========================================================================
+    function renderCategoriesSection() {
+      const grid = document.getElementById('categoriesGridContainer');
+      if (!grid) return;
+
+      const canDelete = state.categories.length > 1;
+
+      grid.innerHTML = state.categories.map(cat => {
+        const itemsInCat = state.items.filter(i => i.categoryId === cat.id);
+        const lowOrOut = itemsInCat.filter(i => i.status !== 'in_stock').length;
+
+        return `
+          <div class="bg-white border border-slate-200/90 rounded-2xl p-5 shadow-card flex flex-col justify-between gap-4">
+            <div class="flex items-start justify-between gap-3">
+              <div class="flex items-center gap-3 min-w-0">
+                <div class="w-12 h-12 rounded-2xl bg-slate-100 flex items-center justify-center text-2xl shrink-0">
+                  ${escapeHtml(cat.icon)}
+                </div>
+                <div class="min-w-0">
+                  <h3 class="text-base font-extrabold text-slate-900 truncate">${escapeHtml(cat.name)}</h3>
+                  <p class="text-xs text-slate-500 mt-0.5">
+                    ${itemsInCat.length === 1 ? '1 προϊόν' : `${itemsInCat.length} προϊόντα`}
+                    ${lowOrOut > 0 ? ` • <span class="text-amber-700 font-bold">${lowOrOut} για αγορά</span>` : ''}
+                  </p>
+                </div>
+              </div>
+
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onclick="openCategoryEditorModal('${escapeHtml(cat.id)}', false)"
+                  class="p-2 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-700 transition-colors"
+                  title="Επεξεργασία κατηγορίας"
+                >
+                  <i data-lucide="pencil" class="w-4 h-4"></i>
+                </button>
+                <button
+                  type="button"
+                  onclick="promptDeleteCategory('${escapeHtml(cat.id)}')"
+                  ${!canDelete ? 'disabled' : ''}
+                  class="p-2 rounded-xl bg-slate-50 border border-slate-200 ${
+                    canDelete ? 'hover:bg-rose-50 hover:border-rose-200 text-rose-600' : 'opacity-40 cursor-not-allowed text-slate-400'
+                  } transition-colors"
+                  title="Διαγραφή κατηγορίας"
+                >
+                  <i data-lucide="trash-2" class="w-4 h-4"></i>
+                </button>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onclick="viewCategoryItems('${escapeHtml(cat.id)}')"
+              class="w-full py-2 px-3 rounded-xl bg-slate-50 hover:bg-teal-50 text-slate-700 hover:text-teal-800 border border-slate-200/80 hover:border-teal-200 text-xs font-bold transition-all"
+            >
+              Προβολή προϊόντων κατηγορίας →
+            </button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function viewCategoryItems(categoryId) {
+      state.categoryFilter = categoryId;
+      state.statusFilter = 'all';
+      switchSection('inventory');
+    }
+
+    // =========================================================================
+    // 7. NAVIGATION, FILTERS, STEPPER & ACTIONS
+    // =========================================================================
+    function switchSection(section) {
+      state.activeSection = section;
+
+      const sections = {
+        inventory: document.getElementById('sectionInventory'),
+        shopping: document.getElementById('sectionShopping'),
+        categories: document.getElementById('sectionCategories'),
+        settings: document.getElementById('sectionSettings')
+      };
+
+      const buttons = {
+        inventory: document.getElementById('navBtnInventory'),
+        shopping: document.getElementById('navBtnShopping'),
+        categories: document.getElementById('navBtnCategories'),
+        settings: document.getElementById('navBtnSettings')
+      };
+
+      Object.keys(sections).forEach(key => {
+        if (sections[key]) {
+          sections[key].classList.toggle('hidden', key !== section);
+        }
+        if (buttons[key]) {
+          buttons[key].className = key === section
+            ? 'nav-tab shrink-0 inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold bg-white text-slate-900 shadow-xs transition-all'
+            : 'nav-tab shrink-0 inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 transition-all';
+        }
+      });
+
+      renderAll();
+    }
+
+    function quickFilterFromKPI(statusFilter) {
+      state.statusFilter = statusFilter;
+      state.categoryFilter = 'all';
+      switchSection('inventory');
+    }
+
+    function setStatusFilter(status) {
+      state.statusFilter = status;
+      updateKPIAndSidebarCounts();
+      renderInventoryContent();
+      lucide.createIcons();
+    }
+
+    function setCategoryFilter(categoryId) {
+      state.categoryFilter = categoryId;
+      renderSidebarCategories();
+      renderInventoryContent();
+      lucide.createIcons();
+    }
+
+    function resetAllFilters() {
+      state.statusFilter = 'all';
+      state.categoryFilter = 'all';
+      state.searchQuery = '';
+      const searchInput = document.getElementById('searchInput');
+      if (searchInput) searchInput.value = '';
+      document.getElementById('clearSearchBtn').classList.add('hidden');
+      renderAll();
+    }
+
+    function handleSearch(val) {
+      state.searchQuery = val;
+      document.getElementById('clearSearchBtn').classList.toggle('hidden', !val || val.trim().length === 0);
+      renderInventoryContent();
+      lucide.createIcons();
+    }
+
+    function clearSearch() {
+      const input = document.getElementById('searchInput');
+      input.value = '';
+      handleSearch('');
+      input.focus();
+    }
+
+    function handleSortChange(sortVal) {
+      state.sortBy = sortVal;
+      renderInventoryContent();
+      lucide.createIcons();
+    }
+
+    function setViewMode(mode) {
+      state.viewMode = mode;
+      saveToStorage();
+      updateKPIAndSidebarCounts();
+      renderInventoryContent();
+      lucide.createIcons();
+    }
+
+    function updateItemStatus(itemId, newStatus) {
+      const item = state.items.find(i => i.id === itemId);
+      if (!item) return;
+
+      item.status = newStatus;
+      if (newStatus === 'out') {
+        item.quantity = 0;
+      } else if (newStatus === 'low' && item.quantity === 0) {
+        item.quantity = 1;
+      } else if (newStatus === 'in_stock' && item.quantity === 0) {
+        item.quantity = 2;
+      }
+      item.updatedAt = Date.now();
+
+      saveToStorage();
+      renderAll();
+
+      const statusLabels = {
+        in_stock: '🟢 Σημειώθηκε: Υπάρχει',
+        low: '🟡 Προστέθηκε στη λίστα αγορών (Κοντεύει)',
+        out: '🔴 Προστέθηκε στη λίστα αγορών (Τελείωσε)'
+      };
+      showToast(statusLabels[newStatus] || 'Ενημερώθηκε', '');
+    }
+
+    function changeItemQuantity(itemId, delta) {
+      const item = state.items.find(i => i.id === itemId);
+      if (!item) return;
+
+      const nextQty = Math.max(0, (parseInt(item.quantity, 10) || 0) + delta);
+      item.quantity = nextQty;
+
+      if (nextQty === 0) item.status = 'out';
+      else if (nextQty === 1) item.status = 'low';
+      else item.status = 'in_stock';
+
+      item.updatedAt = Date.now();
+      saveToStorage();
+      renderAll();
+    }
+
+    function markItemPurchased(itemId) {
+      const item = state.items.find(i => i.id === itemId);
+      if (!item) return;
+
+      const prevStatus = item.status;
+      const prevQty = item.quantity;
+      const prevExpiry = item.expiryDate || '';
+
+      item.status = 'in_stock';
+      item.quantity = Math.max(2, (parseInt(item.quantity, 10) || 0) + 1);
+      item.expiryDate = '';
+      item.updatedAt = Date.now();
+
+      saveToStorage();
+      renderAll();
+
+      showToast(
+        `«${item.name}» αγοράστηκε!`,
+        '✅',
+        () => {
+          item.status = prevStatus;
+          item.quantity = prevQty;
+          item.expiryDate = prevExpiry;
+          saveToStorage();
+          renderAll();
+          showToast('Η ενέργεια αναιρέθηκε', '↩️');
+        },
+        {
+          label: '📷 Νέα Λήξη',
+          callback: () => openExpiryScannerModal(item.id)
+        }
+      );
+    }
+
+    // =========================================================================
+    // 8. PRODUCT ADD / EDIT MODAL
+    // =========================================================================
+    function populateCategoryDropdown(selectedCategoryId = null) {
+      const select = document.getElementById('itemCategory');
+      if (!select) return;
+
+      const currentVal = selectedCategoryId || select.value || state.categories[0]?.id;
+      select.innerHTML = state.categories.map(cat =>
+        `<option value="${escapeHtml(cat.id)}">${escapeHtml(cat.icon)} ${escapeHtml(cat.name)}</option>`
+      ).join('');
+
+      if (currentVal && state.categories.some(c => c.id === currentVal)) {
+        select.value = currentVal;
+      }
+    }
+
+    function openItemModal(itemId = null, prefill = null) {
+      const modal = document.getElementById('itemModal');
+      const form = document.getElementById('itemForm');
+      const deleteBtn = document.getElementById('deleteItemBtn');
+
+      form.reset();
+      populateCategoryDropdown();
+
+      if (itemId) {
+        const item = state.items.find(i => i.id === itemId);
+        if (!item) return;
+
+        document.getElementById('modalTitle').textContent = 'Επεξεργασία Προϊόντος';
+        document.getElementById('itemId').value = item.id;
+        document.getElementById('itemName').value = item.name;
+        document.getElementById('itemCategory').value = item.categoryId;
+        document.getElementById('itemQuantity').value = item.quantity;
+        document.getElementById('itemUnit').value = item.unit || 'τεμ.';
+        document.getElementById('itemNote').value = item.note || '';
+        document.getElementById('itemExpiryDate').value = item.expiryDate || '';
+        document.getElementById('itemBarcode').value = item.barcode || '';
+        onModalExpiryChange(item.expiryDate || '');
+
+        const radio = document.querySelector(`input[name="itemStatus"][value="${item.status}"]`);
+        if (radio) radio.checked = true;
+
+        deleteBtn.classList.remove('hidden');
+      } else {
+        document.getElementById('modalTitle').textContent = 'Προσθήκη Νέου Προϊόντος';
+        document.getElementById('itemId').value = '';
+        document.getElementById('itemQuantity').value = 2;
+        document.getElementById('itemUnit').value = 'τεμ.';
+        document.getElementById('itemExpiryDate').value = '';
+        onModalExpiryChange('');
+
+        if (state.categoryFilter !== 'all' && state.categories.some(c => c.id === state.categoryFilter)) {
+          document.getElementById('itemCategory').value = state.categoryFilter;
+        }
+
+        if (prefill) {
+          if (prefill.name) document.getElementById('itemName').value = prefill.name;
+          if (prefill.note) document.getElementById('itemNote').value = prefill.note;
+          if (prefill.barcode) document.getElementById('itemBarcode').value = prefill.barcode;
+          if (prefill.expiryDate) {
+            document.getElementById('itemExpiryDate').value = prefill.expiryDate;
+            onModalExpiryChange(prefill.expiryDate);
+          }
+          if (prefill.categoryId && state.categories.some(c => c.id === prefill.categoryId)) {
+            document.getElementById('itemCategory').value = prefill.categoryId;
+          }
+        }
+
+        deleteBtn.classList.add('hidden');
+      }
+
+      modal.classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function closeItemModal() {
+      document.getElementById('itemModal').classList.add('hidden');
+    }
+
+    function onModalExpiryChange(val) {
+      const btn = document.getElementById('calendarReminderBtn');
+      if (!btn) return;
+      btn.classList.toggle('hidden', !(val && /^\d{4}-\d{2}-\d{2}$/.test(val)));
+    }
+
+    function setQuickExpiryOffset(amount, unit) {
+      const d = new Date();
+      d.setHours(12, 0, 0, 0);
+      if (unit === 'days') d.setDate(d.getDate() + amount);
+      else if (unit === 'months') d.setMonth(d.getMonth() + amount);
+      else if (unit === 'years') d.setFullYear(d.getFullYear() + amount);
+
+      const iso = formatDateToISO(d);
+      document.getElementById('itemExpiryDate').value = iso;
+      onModalExpiryChange(iso);
+    }
+
+    function clearModalExpiryDate() {
+      document.getElementById('itemExpiryDate').value = '';
+      onModalExpiryChange('');
+    }
+
+    function adjustModalQty(delta) {
+      const input = document.getElementById('itemQuantity');
+      const next = Math.max(0, (parseInt(input.value, 10) || 0) + delta);
+      input.value = next;
+      onModalQtyInput(next);
+    }
+
+    function onModalQtyInput(val) {
+      const num = parseInt(val, 10) || 0;
+      let targetStatus = 'in_stock';
+      if (num === 0) targetStatus = 'out';
+      else if (num === 1) targetStatus = 'low';
+
+      const radio = document.querySelector(`input[name="itemStatus"][value="${targetStatus}"]`);
+      if (radio) radio.checked = true;
+    }
+
+    function onModalStatusChange(status) {
+      const qtyInput = document.getElementById('itemQuantity');
+      const currentQty = parseInt(qtyInput.value, 10) || 0;
+      if (status === 'out') qtyInput.value = 0;
+      else if (status === 'low' && currentQty === 0) qtyInput.value = 1;
+      else if (status === 'in_stock' && currentQty < 2) qtyInput.value = 2;
+    }
+
+    function saveItem(event) {
+      event.preventDefault();
+      const id = document.getElementById('itemId').value.trim();
+      const name = document.getElementById('itemName').value.trim();
+      const categoryId = document.getElementById('itemCategory').value;
+      const status = document.querySelector('input[name="itemStatus"]:checked')?.value || 'in_stock';
+      let quantity = Math.max(0, parseInt(document.getElementById('itemQuantity').value, 10) || 0);
+      const unit = document.getElementById('itemUnit').value || 'τεμ.';
+      const note = document.getElementById('itemNote').value.trim();
+      const expiryDate = document.getElementById('itemExpiryDate').value.trim();
+      const barcode = document.getElementById('itemBarcode').value.trim();
+
+      if (!name) return;
+
+      if (status === 'out') quantity = 0;
+      else if (quantity === 0) quantity = status === 'low' ? 1 : 2;
+
+      if (id) {
+        const existing = state.items.find(i => i.id === id);
+        if (existing) {
+          existing.name = name;
+          existing.categoryId = categoryId;
+          existing.status = status;
+          existing.quantity = quantity;
+          existing.unit = unit;
+          existing.note = note;
+          existing.expiryDate = expiryDate;
+          existing.barcode = barcode;
+          existing.updatedAt = Date.now();
+        }
+        showToast('Οι αλλαγές αποθηκεύτηκαν!', '✅');
+      } else {
+        state.items.unshift({
+          id: `item_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          name,
+          categoryId,
+          status,
+          quantity,
+          unit,
+          note,
+          expiryDate,
+          barcode,
+          updatedAt: Date.now()
+        });
+        showToast(`Προστέθηκε: «${name}»`, '✅');
+      }
+
+      saveToStorage();
+      closeItemModal();
+      renderAll();
+    }
+
+    function confirmDeleteFromModal() {
+      const id = document.getElementById('itemId').value;
+      const item = state.items.find(i => i.id === id);
+      if (!item) return;
+
+      openConfirmModal(
+        'Διαγραφή Προϊόντος',
+        `Θέλετε σίγουρα να διαγράψετε το «${item.name}» από την αποθήκη;`,
+        () => {
+          state.items = state.items.filter(i => i.id !== id);
+          saveToStorage();
+          closeItemModal();
+          renderAll();
+          showToast('Το προϊόν διαγράφηκε', '🗑️');
+        }
+      );
+    }
+
+    // =========================================================================
+    // 9. BARCODE SCANNER (LIVE WEBCAM / MULTI-CAMERA, PHOTO & ONLINE API LOOKUP)
+    // =========================================================================
+    function openScannerModal(mode = 'main') {
+      state.scannerMode = mode;
+      state.isProcessingScan = false;
+      state.torchEnabled = false;
+
+      const modal = document.getElementById('scannerModal');
+      document.getElementById('scannerModalTitle').textContent =
+        mode === 'link' ? 'Σύνδεση Barcode στο Προϊόν' : 'Σάρωση Barcode Προϊόντος';
+
+      document.getElementById('manualBarcodeInput').value = '';
+      document.getElementById('barcodeCameraInput').value = '';
+      document.getElementById('barcodeGalleryInput').value = '';
+      document.getElementById('scannerProcessingBox').classList.add('hidden');
+      document.getElementById('torchToggleBtn').classList.add('hidden');
+
+      modal.classList.remove('hidden');
+      lucide.createIcons();
+      setScannerModeTab('live');
+    }
+
+    async function closeScannerModal() {
+      await stopCameraScanner();
+      document.getElementById('scannerModal').classList.add('hidden');
+      state.isProcessingScan = false;
+      state.torchEnabled = false;
+    }
+
+    async function setScannerModeTab(tab) {
+      state.scanTab = tab;
+
+      const liveBtn = document.getElementById('scanModeLiveBtn');
+      const photoBtn = document.getElementById('scanModePhotoBtn');
+      const manualBtn = document.getElementById('scanModeManualBtn');
+
+      const activeClass = 'py-2 px-3 rounded-lg text-xs font-extrabold bg-white text-slate-900 shadow-2xs transition-all';
+      const inactiveClass = 'py-2 px-3 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition-all';
+
+      liveBtn.className = tab === 'live' ? activeClass : inactiveClass;
+      photoBtn.className = tab === 'photo' ? activeClass : inactiveClass;
+      manualBtn.className = tab === 'manual' ? activeClass : inactiveClass;
+
+      document.getElementById('liveScannerPanel').classList.toggle('hidden', tab !== 'live');
+      document.getElementById('photoScannerPanel').classList.toggle('hidden', tab !== 'photo');
+      document.getElementById('manualScannerPanel').classList.toggle('hidden', tab !== 'manual');
+
+      if (tab === 'live') {
+        await startCameraScanner();
+      } else {
+        await stopCameraScanner();
+        if (tab === 'manual') {
+          setTimeout(() => document.getElementById('manualBarcodeInput').focus(), 80);
+        }
+      }
+    }
+
+    async function startCameraScanner(specificCameraId = null) {
+      const errorBox = document.getElementById('scannerErrorBox');
+      const targetOverlay = document.getElementById('scannerTargetOverlay');
+      const torchBtn = document.getElementById('torchToggleBtn');
+      const camSelectRow = document.getElementById('cameraDeviceSelectRow');
+      const camSelect = document.getElementById('cameraDeviceSelect');
+
+      errorBox.classList.add('hidden');
+      targetOverlay.classList.remove('hidden');
+      torchBtn.classList.add('hidden');
+
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof Html5Qrcode === 'undefined') {
+        showScannerError('Δεν εντοπίστηκε κάμερα σε αυτόν τον browser. Χρησιμοποιήστε «🖼️ Φωτογραφία» ή πληκτρολογήστε τον αριθμό.');
+        return;
+      }
+
+      try {
+        await stopCameraScanner();
+
+        // Enumerate cameras for desktop/laptop multi-cam support
+        if (typeof Html5Qrcode.getCameras === 'function') {
+          try {
+            const devices = await Html5Qrcode.getCameras();
+            if (Array.isArray(devices) && devices.length > 1) {
+              camSelect.innerHTML = devices.map((d, idx) =>
+                `<option value="${escapeHtml(d.id)}">${escapeHtml(d.label || `Κάμερα ${idx + 1}`)}</option>`
+              ).join('');
+              if (specificCameraId) camSelect.value = specificCameraId;
+              camSelectRow.classList.remove('hidden');
+            } else {
+              camSelectRow.classList.add('hidden');
+            }
+          } catch (e) {
+            camSelectRow.classList.add('hidden');
+          }
+        }
+
+        const formatsToSupport = typeof Html5QrcodeSupportedFormats !== 'undefined'
+          ? [
+              Html5QrcodeSupportedFormats.EAN_13,
+              Html5QrcodeSupportedFormats.EAN_8,
+              Html5QrcodeSupportedFormats.UPC_A,
+              Html5QrcodeSupportedFormats.UPC_E,
+              Html5QrcodeSupportedFormats.CODE_128,
+              Html5QrcodeSupportedFormats.CODE_39
+            ]
+          : undefined;
+
+        state.scannerInstance = new Html5Qrcode('barcodeReader', {
+          formatsToSupport,
+          experimentalFeatures: { useBarCodeDetectorIfSupported: true },
+          verbose: false
+        });
+
+        const cameraConfig = specificCameraId ? { deviceId: { exact: specificCameraId } } : { facingMode: 'environment' };
+
+        await state.scannerInstance.start(
+          cameraConfig,
+          { fps: 12, qrbox: { width: 250, height: 145 }, aspectRatio: 1.333334 },
+          (decodedText) => onBarcodeDetected(decodedText),
+          () => {}
+        );
+
+        setTimeout(() => {
+          const videoEl = document.querySelector('#barcodeReader video');
+          if (videoEl) {
+            videoEl.setAttribute('playsinline', 'true');
+            videoEl.muted = true;
+            videoEl.play().catch(() => {});
+          }
+          try {
+            const track = videoEl?.srcObject?.getVideoTracks?.()[0];
+            if (track?.getCapabilities?.()?.torch) {
+              torchBtn.classList.remove('hidden');
+            }
+          } catch (e) {}
+        }, 260);
+      } catch (err) {
+        console.warn('Camera unavailable:', err);
+        showScannerError('Δεν δόθηκε πρόσβαση στην κάμερα ή δεν βρέθηκε webcam. Μπορείτε να ανεβάσετε φωτογραφία ή να γράψετε τον κωδικό.');
+      }
+    }
+
+    async function switchCameraDevice(cameraId) {
+      if (!cameraId) return;
+      await startCameraScanner(cameraId);
+    }
+
+    async function toggleCameraTorch() {
+      try {
+        const videoEl = document.querySelector('#barcodeReader video');
+        const track = videoEl?.srcObject?.getVideoTracks?.()[0];
+        if (!track) return;
+
+        const nextState = !state.torchEnabled;
+        await track.applyConstraints({ advanced: [{ torch: nextState }] });
+        state.torchEnabled = nextState;
+
+        const btn = document.getElementById('torchToggleBtn');
+        btn.textContent = nextState ? '🔦 Φακός ON' : '🔦 Φακός';
+      } catch (err) {
+        showToast('Ο φακός δεν υποστηρίζεται σε αυτή την κάμερα', '⚠️');
+      }
+    }
+
+    async function stopCameraScanner() {
+      if (state.scannerInstance) {
+        try {
+          if (state.scannerInstance.isScanning) {
+            await state.scannerInstance.stop();
+          }
+          state.scannerInstance.clear();
+        } catch (e) {}
+        state.scannerInstance = null;
+      }
+      state.torchEnabled = false;
+    }
+
+    function showScannerError(message) {
+      document.getElementById('scannerTargetOverlay').classList.add('hidden');
+      document.getElementById('scannerErrorText').textContent = message;
+      document.getElementById('scannerErrorBox').classList.remove('hidden');
+    }
+
+    function triggerCameraPhotoCapture() {
+      const input = document.getElementById('barcodeCameraInput');
+      input.value = '';
+      input.click();
+    }
+
+    function triggerGalleryPhotoCapture() {
+      const input = document.getElementById('barcodeGalleryInput');
+      input.value = '';
+      input.click();
+    }
+
+    function setScannerProcessing(visible, title = '🔍 Ανάγνωση barcode...', sub = 'Επεξεργασία εικόνας...') {
+      const box = document.getElementById('scannerProcessingBox');
+      if (visible) {
+        document.getElementById('scannerProcessingTitle').textContent = title;
+        document.getElementById('scannerProcessingSub').textContent = sub;
+        box.classList.remove('hidden');
+      } else {
+        box.classList.add('hidden');
+      }
+    }
+
+    async function handleBarcodeImageFile(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+
+      await stopCameraScanner();
+      setScannerProcessing(true, '🔍 Ανάγνωση barcode...', 'Επεξεργασία εικόνας...');
+
+      try {
+        const decodedBarcode = await decodeBarcodeFromImageFile(file);
+        if (decodedBarcode) {
+          await onBarcodeDetected(decodedBarcode);
+        } else {
+          setScannerProcessing(false);
+          showToast('Δεν αναγνωρίστηκε καθαρό barcode στη φωτογραφία.', '⚠️');
+        }
+      } catch (err) {
+        setScannerProcessing(false);
+        showToast('Αδυναμία ανάγνωσης εικόνας.', '⚠️');
+      }
+    }
+
+    async function decodeBarcodeFromImageFile(file) {
+      const img = await loadImageFromFile(file);
+      const resizedCanvas = createResizedCanvas(img, 1280);
+
+      if ('BarcodeDetector' in window) {
+        try {
+          const formats = ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39', 'itf'];
+          const detector = new window.BarcodeDetector({ formats });
+
+          for (const c of [resizedCanvas, createCenterCropCanvas(resizedCanvas, 0.65), createRotated90Canvas(resizedCanvas)]) {
+            const results = await detector.detect(c);
+            if (results && results.length > 0 && results[0].rawValue) {
+              return results[0].rawValue.trim();
+            }
+          }
+        } catch (e) {}
+      }
+
+      if (typeof Html5Qrcode !== 'undefined') {
+        const fileScanner = new Html5Qrcode('qrFileScannerRegion', false);
+        const candidates = [resizedCanvas, createCenterCropCanvas(resizedCanvas, 0.65), createRotated90Canvas(resizedCanvas)];
+
+        for (const canvas of candidates) {
+          try {
+            const candidateFile = await canvasToJpegFile(canvas, 'scan_candidate.jpg');
+            const res = typeof fileScanner.scanFileV2 === 'function'
+              ? await fileScanner.scanFileV2(candidateFile, false)
+              : { decodedText: await fileScanner.scanFile(candidateFile, false) };
+
+            if (res && res.decodedText && String(res.decodedText).trim()) {
+              try { fileScanner.clear(); } catch (e) {}
+              return String(res.decodedText).trim();
+            }
+          } catch (e) {}
+        }
+        try { fileScanner.clear(); } catch (e) {}
+      }
+
+      return null;
+    }
+
+    function loadImageFromFile(file) {
+      return new Promise((resolve, reject) => {
+        const url = URL.createObjectURL(file);
+        const img = new Image();
+        img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
+        img.onerror = (err) => { URL.revokeObjectURL(url); reject(err); };
+        img.src = url;
+      });
+    }
+
+    function createResizedCanvas(img, maxDim) {
+      let width = img.naturalWidth || img.width;
+      let height = img.naturalHeight || img.height;
+      if (width > maxDim || height > maxDim) {
+        if (width > height) {
+          height = Math.round((height * maxDim) / width);
+          width = maxDim;
+        } else {
+          width = Math.round((width * maxDim) / height);
+          height = maxDim;
+        }
+      }
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(0, 0, width, height);
+      ctx.drawImage(img, 0, 0, width, height);
+      return canvas;
+    }
+
+    function createCenterCropCanvas(sourceCanvas, ratio = 0.65) {
+      const sw = Math.round(sourceCanvas.width * ratio);
+      const sh = Math.round(sourceCanvas.height * ratio);
+      const sx = Math.round((sourceCanvas.width - sw) / 2);
+      const sy = Math.round((sourceCanvas.height - sh) / 2);
+      const canvas = document.createElement('canvas');
+      canvas.width = sw;
+      canvas.height = sh;
+      canvas.getContext('2d').drawImage(sourceCanvas, sx, sy, sw, sh, 0, 0, sw, sh);
+      return canvas;
+    }
+
+    function createRotated90Canvas(sourceCanvas) {
+      const canvas = document.createElement('canvas');
+      canvas.width = sourceCanvas.height;
+      canvas.height = sourceCanvas.width;
+      const ctx = canvas.getContext('2d');
+      ctx.translate(canvas.width / 2, canvas.height / 2);
+      ctx.rotate(Math.PI / 2);
+      ctx.drawImage(sourceCanvas, -sourceCanvas.width / 2, -sourceCanvas.height / 2);
+      return canvas;
+    }
+
+    function canvasToJpegFile(canvas, filename) {
+      return new Promise((resolve, reject) => {
+        canvas.toBlob((blob) => {
+          if (!blob) reject(new Error('Blob failed'));
+          else resolve(new File([blob], filename, { type: 'image/jpeg' }));
+        }, 'image/jpeg', 0.92);
+      });
+    }
+
+    function handleManualBarcodeSubmit(event) {
+      event.preventDefault();
+      const raw = document.getElementById('manualBarcodeInput').value.trim();
+      if (!raw) {
+        showToast('Πληκτρολογήστε έναν κωδικό barcode', '⚠️');
+        return;
+      }
+      onBarcodeDetected(raw);
+    }
+
+    async function onBarcodeDetected(rawBarcode) {
+      if (state.isProcessingScan) return;
+      const barcode = String(rawBarcode).trim();
+      if (!barcode) return;
+
+      state.isProcessingScan = true;
+
+      if (state.scannerMode === 'link') {
+        await closeScannerModal();
+        document.getElementById('itemBarcode').value = barcode;
+        showToast(`Συνδέθηκε το barcode: ${barcode}`, '📷');
+        return;
+      }
+
+      const existingItem = state.items.find(i => i.barcode && i.barcode.trim() === barcode);
+      if (existingItem) {
+        await closeScannerModal();
+        openScannedFoundModal(existingItem.id);
+        return;
+      }
+
+      setScannerProcessing(true, '🌐 Αναζήτηση προϊόντος...', `Κωδικός: ${barcode}`);
+      const productInfo = await lookupBarcodeOnline(barcode);
+      await closeScannerModal();
+
+      if (productInfo) {
+        showToast('Το προϊόν βρέθηκε αυτόματα!', '✨');
+        openItemModal(null, {
+          name: productInfo.name,
+          note: productInfo.note,
+          categoryId: productInfo.categoryId,
+          barcode: barcode
+        });
+      } else {
+        showToast('Άγνωστο barcode — συμπληρώστε τα στοιχεία 1 φορά', '📝');
+        openItemModal(null, { barcode: barcode });
+      }
+    }
+
+    async function lookupBarcodeOnline(barcode) {
+      const cleanCode = encodeURIComponent(barcode);
+      const endpoints = [
+        `https://world.openfoodfacts.org/api/v2/product/${cleanCode}.json`,
+        `https://world.openbeautyfacts.org/api/v2/product/${cleanCode}.json`,
+        `https://world.openproductsfacts.org/api/v2/product/${cleanCode}.json`
+      ];
+
+      const requests = endpoints.map(async (url) => {
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 4500);
+        try {
+          const response = await fetch(url, { signal: controller.signal });
+          clearTimeout(timeoutId);
+          if (!response.ok) return null;
+          const data = await response.json();
+          if (data && data.status === 1 && data.product) {
+            const p = data.product;
+            const rawName = (p.product_name_el || p.product_name || p.generic_name_el || p.generic_name || '').trim();
+            const brand = (p.brands || '').split(',')[0].trim();
+            const qtyStr = (p.quantity || '').trim();
+            if (!rawName && !brand) return null;
+
+            const finalName = rawName || brand;
+            const noteParts = [];
+            if (brand && !finalName.toLowerCase().includes(brand.toLowerCase())) noteParts.push(brand);
+            if (qtyStr) noteParts.push(qtyStr);
+
+            return {
+              name: finalName,
+              note: noteParts.join(' • '),
+              categoryId: guessCategoryIdFromProductData(url, p, finalName)
+            };
+          }
+          return null;
+        } catch (err) {
+          clearTimeout(timeoutId);
+          return null;
+        }
+      });
+
+      const results = await Promise.all(requests);
+      return results.find(r => r !== null) || null;
+    }
+
+    function guessCategoryIdFromProductData(sourceUrl, product, name) {
+      const textBlob = [
+        name,
+        product.categories || '',
+        Array.isArray(product.categories_tags) ? product.categories_tags.join(' ') : ''
+      ].join(' ').toLowerCase();
+
+      const findByKeyword = (regex) => state.categories.find(c => regex.test(c.name.toLowerCase()))?.id;
+
+      if (
+        sourceUrl.includes('openbeautyfacts') ||
+        /shampoo|σαμπουάν|toothpaste|οδοντόκρεμα|soap|σαπούνι|shower|αφρόλουτρο|deodorant|αποσμητικό|cream|κρέμα|cosmetic|hygiene/.test(textBlob)
+      ) {
+        return findByKeyword(/υγιειν/) || state.categories[0]?.id;
+      }
+      if (/toilet paper|χαρτί υγείας|kitchen roll|χαρτί κουζίνας|napkin|χαρτοπετσέτ|tissue|μωρομάντηλ|σακούλ/.test(textBlob)) {
+        return findByKeyword(/χαρτικ/) || state.categories[0]?.id;
+      }
+      if (/detergent|απορρυπαντικ|dishwashing|υγρό πιάτων|bleach|χλωρίνη|cleaner|καθαριστικ|softener|μαλακτικ/.test(textBlob)) {
+        return findByKeyword(/καθαριστ/) || state.categories[0]?.id;
+      }
+      if (/milk|γάλα|yogurt|γιαούρτι|cheese|τυρί|butter|βούτυρο|juice|χυμός|egg|αυγά|cereal|δημητριακ|μέλι/.test(textBlob)) {
+        return findByKeyword(/ψυγεί/) || state.categories[0]?.id;
+      }
+      return findByKeyword(/τρόφιμ|ντουλάπ/) || state.categories[0]?.id;
+    }
+
+    // =========================================================================
+    // 10. SCANNED EXISTING ITEM MODAL
+    // =========================================================================
+    function openScannedFoundModal(itemId) {
+      state.scannedFoundItemId = itemId;
+      refreshScannedFoundModal();
+      document.getElementById('scannedFoundModal').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function closeScannedFoundModal() {
+      document.getElementById('scannedFoundModal').classList.add('hidden');
+      state.scannedFoundItemId = null;
+    }
+
+    function refreshScannedFoundModal() {
+      const item = state.items.find(i => i.id === state.scannedFoundItemId);
+      if (!item) {
+        closeScannedFoundModal();
+        return;
+      }
+
+      const cat = getCategoryMeta(item.categoryId);
+      document.getElementById('foundItemName').textContent = item.name;
+      document.getElementById('foundItemMeta').textContent = `${cat.icon} ${cat.name} • Barcode: ${item.barcode}`;
+      document.getElementById('foundItemQtyDisplay').textContent = `${item.quantity} ${item.unit || 'τεμ.'}`;
+
+      const expEl = document.getElementById('foundItemExpiryDisplay');
+      const expInfo = getExpiryInfo(item.expiryDate);
+      if (expInfo) {
+        expEl.textContent = expInfo.badgeText;
+        expEl.className = expInfo.level === 'expired'
+          ? 'text-xs font-extrabold text-rose-700'
+          : expInfo.level === 'soon'
+          ? 'text-xs font-extrabold text-amber-800'
+          : 'text-xs font-bold text-slate-700';
+      } else {
+        expEl.textContent = '📅 Χωρίς ημ/νία λήξης';
+        expEl.className = 'text-xs font-semibold text-slate-500';
+      }
+
+      const badge = document.getElementById('foundItemStatusBadge');
+      if (item.status === 'in_stock') {
+        badge.className = 'shrink-0 px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-100 text-emerald-800';
+        badge.textContent = '🟢 Υπάρχει';
+      } else if (item.status === 'low') {
+        badge.className = 'shrink-0 px-2.5 py-1 rounded-lg text-xs font-bold bg-amber-100 text-amber-800';
+        badge.textContent = '🟡 Κοντεύει';
+      } else {
+        badge.className = 'shrink-0 px-2.5 py-1 rounded-lg text-xs font-bold bg-rose-100 text-rose-800';
+        badge.textContent = '🔴 Τελείωσε';
+      }
+    }
+
+    function quickScannedAction(action) {
+      const id = state.scannedFoundItemId;
+      if (!id) return;
+      if (action === 'inc') changeItemQuantity(id, 1);
+      else if (action === 'dec') changeItemQuantity(id, -1);
+      else if (action === 'low') updateItemStatus(id, 'low');
+      else if (action === 'out') updateItemStatus(id, 'out');
+      refreshScannedFoundModal();
+    }
+
+    function editFoundItemFromModal() {
+      const id = state.scannedFoundItemId;
+      closeScannedFoundModal();
+      if (id) openItemModal(id);
+    }
+
+    function scanExpiryForFoundItem() {
+      const id = state.scannedFoundItemId;
+      closeScannedFoundModal();
+      if (id) openExpiryScannerModal(id);
+    }
+
+    // =========================================================================
+    // 11. EXPIRY DATE OCR SCANNER (Tesseract.js) & GREEK/INTL DATE PARSER
+    // =========================================================================
+    function openExpiryScannerModal(target = 'form') {
+      state.expiryScannerTarget = target;
+      state.isProcessingExpiryOCR = false;
+      state.expiryTorchEnabled = false;
+
+      const subEl = document.getElementById('expiryScannerSubtitle');
+      if (target !== 'form') {
+        const targetItem = state.items.find(i => i.id === target);
+        subEl.textContent = targetItem ? `Προϊόν: ${targetItem.name}` : 'Στοχεύστε την ημερομηνία στη συσκευασία';
+      } else {
+        subEl.textContent = 'Στοχεύστε ή ανεβάστε φωτογραφία της ημερομηνίας';
+      }
+
+      document.getElementById('expiryDetectedBox').classList.add('hidden');
+      document.getElementById('expiryCandidatesList').innerHTML = '';
+      document.getElementById('expiryProcessingBox').classList.add('hidden');
+      document.getElementById('expiryTorchBtn').classList.add('hidden');
+      document.getElementById('manualExpiryDateInput').value =
+        target === 'form'
+          ? (document.getElementById('itemExpiryDate').value || formatDateToISO(new Date()))
+          : formatDateToISO(new Date());
+
+      document.getElementById('expiryScannerModal').classList.remove('hidden');
+      setExpiryScanTab('live');
+    }
+
+    async function closeExpiryScannerModal() {
+      stopExpiryCameraStream();
+      document.getElementById('expiryScannerModal').classList.add('hidden');
+      state.isProcessingExpiryOCR = false;
+    }
+
+    async function setExpiryScanTab(tab) {
+      state.expiryScanTab = tab;
+      const liveBtn = document.getElementById('expModeLiveBtn');
+      const photoBtn = document.getElementById('expModePhotoBtn');
+      const manualBtn = document.getElementById('expModeManualBtn');
+
+      const activeClass = 'py-2 px-2 rounded-lg text-xs font-extrabold bg-white text-slate-900 shadow-2xs transition-all';
+      const inactiveClass = 'py-2 px-2 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition-all';
+
+      liveBtn.className = tab === 'live' ? activeClass : inactiveClass;
+      photoBtn.className = tab === 'photo' ? activeClass : inactiveClass;
+      manualBtn.className = tab === 'manual' ? activeClass : inactiveClass;
+
+      document.getElementById('expLivePanel').classList.toggle('hidden', tab !== 'live');
+      document.getElementById('expPhotoPanel').classList.toggle('hidden', tab !== 'photo');
+      document.getElementById('expManualPanel').classList.toggle('hidden', tab !== 'manual');
+
+      if (tab === 'live') {
+        await startExpiryCameraStream();
+      } else {
+        stopExpiryCameraStream();
+      }
+    }
+
+    async function startExpiryCameraStream() {
+      const errorBox = document.getElementById('expiryCameraErrorBox');
+      const overlay = document.getElementById('expiryTargetOverlay');
+      const captureBtn = document.getElementById('captureExpiryFrameBtn');
+      const torchBtn = document.getElementById('expiryTorchBtn');
+
+      errorBox.classList.add('hidden');
+      overlay.classList.remove('hidden');
+      captureBtn.classList.remove('hidden');
+      torchBtn.classList.add('hidden');
+
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        overlay.classList.add('hidden');
+        captureBtn.classList.add('hidden');
+        errorBox.classList.remove('hidden');
+        return;
+      }
+
+      try {
+        stopExpiryCameraStream();
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
+          audio: false
+        });
+
+        state.expiryStream = stream;
+        const videoEl = document.getElementById('expiryVideo');
+        videoEl.srcObject = stream;
+        await videoEl.play();
+
+        const track = stream.getVideoTracks()[0];
+        if (track?.getCapabilities?.()?.torch) {
+          torchBtn.classList.remove('hidden');
+        }
+      } catch (err) {
+        overlay.classList.add('hidden');
+        captureBtn.classList.add('hidden');
+        errorBox.classList.remove('hidden');
+      }
+    }
+
+    function stopExpiryCameraStream() {
+      if (state.expiryStream) {
+        try { state.expiryStream.getTracks().forEach(t => t.stop()); } catch (e) {}
+        state.expiryStream = null;
+      }
+      const videoEl = document.getElementById('expiryVideo');
+      if (videoEl) videoEl.srcObject = null;
+      state.expiryTorchEnabled = false;
+    }
+
+    async function toggleExpiryTorch() {
+      try {
+        const track = state.expiryStream?.getVideoTracks?.()[0];
+        if (!track) return;
+        const next = !state.expiryTorchEnabled;
+        await track.applyConstraints({ advanced: [{ torch: next }] });
+        state.expiryTorchEnabled = next;
+        document.getElementById('expiryTorchBtn').textContent = next ? '🔦 Φακός ON' : '🔦 Φακός';
+      } catch (e) {
+        showToast('Ο φακός δεν υποστηρίζεται', '⚠️');
+      }
+    }
+
+    function triggerExpiryCameraPhoto() {
+      const input = document.getElementById('expiryCameraInput');
+      input.value = '';
+      input.click();
+    }
+
+    function triggerExpiryGalleryPhoto() {
+      const input = document.getElementById('expiryGalleryInput');
+      input.value = '';
+      input.click();
+    }
+
+    function setExpiryProcessing(visible, title = '🔍 Ανάγνωση ημερομηνίας (OCR)...', sub = 'Επεξεργασία εικόνας...') {
+      const box = document.getElementById('expiryProcessingBox');
+      if (visible) {
+        document.getElementById('expiryProcessingTitle').textContent = title;
+        document.getElementById('expiryProcessingSub').textContent = sub;
+        box.classList.remove('hidden');
+      } else {
+        box.classList.add('hidden');
+      }
+    }
+
+    async function captureAndReadExpiryFrame() {
+      if (state.isProcessingExpiryOCR) return;
+      const videoEl = document.getElementById('expiryVideo');
+      if (!videoEl || !videoEl.videoWidth) {
+        showToast('Η κάμερα δεν είναι έτοιμη ακόμα', '⚠️');
+        return;
+      }
+
+      const canvas = document.createElement('canvas');
+      canvas.width = videoEl.videoWidth;
+      canvas.height = videoEl.videoHeight;
+      canvas.getContext('2d').drawImage(videoEl, 0, 0, canvas.width, canvas.height);
+
+      await runOCROnCanvas(canvas, true);
+    }
+
+    async function handleExpiryImageFile(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+
+      stopExpiryCameraStream();
+      try {
+        const img = await loadImageFromFile(file);
+        const canvas = createResizedCanvas(img, 1280);
+        await runOCROnCanvas(canvas, false);
+      } catch (err) {
+        setExpiryProcessing(false);
+        showToast('Αδυναμία ανάγνωσης φωτογραφίας', '⚠️');
+      }
+    }
+
+    function preprocessCanvasForOCR(sourceCanvas, cropCenterBand = false) {
+      let sx = 0, sy = 0, sw = sourceCanvas.width, sh = sourceCanvas.height;
+      if (cropCenterBand) {
+        sw = Math.round(sourceCanvas.width * 0.82);
+        sh = Math.round(sourceCanvas.height * 0.42);
+        sx = Math.round((sourceCanvas.width - sw) / 2);
+        sy = Math.round((sourceCanvas.height - sh) / 2);
+      }
+
+      const targetW = Math.min(1280, Math.max(720, sw));
+      const scale = targetW / sw;
+      const targetH = Math.round(sh * scale);
+
+      const canvas = document.createElement('canvas');
+      canvas.width = targetW;
+      canvas.height = targetH;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(sourceCanvas, sx, sy, sw, sh, 0, 0, targetW, targetH);
+
+      const imgData = ctx.getImageData(0, 0, targetW, targetH);
+      const data = imgData.data;
+      const contrast = 1.55;
+      const intercept = 128 * (1 - contrast);
+
+      for (let i = 0; i < data.length; i += 4) {
+        const gray = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+        const enhanced = Math.min(255, Math.max(0, gray * contrast + intercept));
+        data[i] = enhanced;
+        data[i + 1] = enhanced;
+        data[i + 2] = enhanced;
+      }
+      ctx.putImageData(imgData, 0, 0);
+      return canvas;
+    }
+
+    async function runOCROnCanvas(rawCanvas, cropCenterBand) {
+      if (typeof Tesseract === 'undefined') {
+        showToast('Η βιβλιοθήκη OCR δεν φορτώθηκε. Επιλέξτε χειροκίνητα.', '⚠️');
+        setExpiryScanTab('manual');
+        return;
+      }
+
+      state.isProcessingExpiryOCR = true;
+      setExpiryProcessing(true, '🔍 Ανάγνωση ημερομηνίας (OCR)...', 'Επεξεργασία αντίθεσης & κειμένου...');
+
+      try {
+        const processedCanvas = preprocessCanvasForOCR(rawCanvas, cropCenterBand);
+        const result = await Tesseract.recognize(processedCanvas, 'eng+ell', {
+          logger: (m) => {
+            if (m.status === 'recognizing text') {
+              const pct = Math.round((m.progress || 0) * 100);
+              setExpiryProcessing(true, '🔍 Ανάγνωση ημερομηνίας (OCR)...', `Αναγνώριση χαρακτήρων: ${pct}%`);
+            }
+          }
+        });
+
+        let extractedText = result?.data?.text || '';
+        let candidates = parseExpiryDatesFromText(extractedText);
+
+        if (candidates.length === 0 && cropCenterBand) {
+          setExpiryProcessing(true, '🔍 Επαναληπτικός έλεγχος...', 'Σάρωση ολόκληρου του κάδρου...');
+          const fullProcessed = preprocessCanvasForOCR(rawCanvas, false);
+          const fullRes = await Tesseract.recognize(fullProcessed, 'eng+ell');
+          extractedText = `${extractedText}\n${fullRes?.data?.text || ''}`;
+          candidates = parseExpiryDatesFromText(extractedText);
+        }
+
+        setExpiryProcessing(false);
+        state.isProcessingExpiryOCR = false;
+
+        if (candidates.length > 0) {
+          renderExpiryCandidates(candidates);
+          showToast(`Βρέθηκε ημερομηνία: ${candidates[0].display}`, '📅');
+        } else {
+          showToast('Δεν διαβάστηκε καθαρή ημερομηνία. Δοκιμάστε πιο κοντινή/καθαρή φωτογραφία.', '⚠️');
+        }
+      } catch (err) {
+        setExpiryProcessing(false);
+        state.isProcessingExpiryOCR = false;
+        showToast('Σφάλμα κατά την ανάγνωση OCR', '⚠️');
+      }
+    }
+
+    function parseExpiryDatesFromText(rawText) {
+      if (!rawText) return [];
+      const text = rawText.toUpperCase().replace(/[|]/g, '/').replace(/\s+/g, ' ');
+
+      const monthMap = {
+        JAN: 1, ΙΑΝ: 1, 'ΙΑΝΟΥΑΡΙΟΥ': 1,
+        FEB: 2, ΦΕΒ: 2, 'ΦΕΒΡΟΥΑΡΙΟΥ': 2,
+        MAR: 3, ΜΑΡ: 3, 'ΜΑΡΤΙΟΥ': 3,
+        APR: 4, ΑΠΡ: 4, 'ΑΠΡΙΛΙΟΥ': 4,
+        MAY: 5, ΜΑΙ: 5, ΜΑΪ: 5, 'ΜΑΪΟΥ': 5,
+        JUN: 6, ΙΟΥΝ: 6, 'ΙΟΥΝΙΟΥ': 6,
+        JUL: 7, ΙΟΥΛ: 7, 'ΙΟΥΛΙΟΥ': 7,
+        AUG: 8, ΑΥΓ: 8, 'ΑΥΓΟΥΣΤΟΥ': 8,
+        SEP: 9, SEPT: 9, ΣΕΠ: 9, ΣΕΠΤ: 9, 'ΣΕΠΤΕΜΒΡΙΟΥ': 9,
+        OCT: 10, ΟΚΤ: 10, 'ΟΚΤΩΒΡΙΟΥ': 10,
+        NOV: 11, ΝΟΕ: 11, 'ΝΟΕΜΒΡΙΟΥ': 11,
+        DEC: 12, ΔΕΚ: 12, 'ΔΕΚΕΜΒΡΙΟΥ': 12
+      };
+
+      const foundMap = new Map();
+      const normalizeYear = (yStr) => {
+        const y = parseInt(yStr, 10);
+        return y < 100 ? 2000 + y : y;
+      };
+
+      const addCandidate = (year, month, day, labelPrefix = '') => {
+        if (year < 2024 || year > 2040) return;
+        if (month < 1 || month > 12) return;
+        const maxDay = new Date(year, month, 0).getDate();
+        if (day < 1 || day > maxDay) return;
+
+        const iso = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+        const display = `${String(day).padStart(2, '0')}/${String(month).padStart(2, '0')}/${year}`;
+        if (!foundMap.has(iso)) {
+          foundMap.set(iso, {
+            iso,
+            display: labelPrefix ? `${display} (${labelPrefix})` : display
+          });
+        }
+      };
+
+      // YYYY-MM-DD or YYYY/MM/DD
+      const isoRegex = /\b(20\d{2})[\/\.\-\s](0?[1-9]|1[0-2])[\/\.\-\s](0?[1-9]|[12]\d|3[01])\b/g;
+      let m;
+      while ((m = isoRegex.exec(text)) !== null) {
+        addCandidate(parseInt(m[1], 10), parseInt(m[2], 10), parseInt(m[3], 10));
+      }
+
+      // DD/MM/YYYY, DD.MM.YY, DD-MM-YYYY
+      const dmyRegex = /\b(0?[1-9]|[12]\d|3[01])[\/\.\-\s](0?[1-9]|1[0-2])[\/\.\-\s](20\d{2}|\d{2})\b/g;
+      while ((m = dmyRegex.exec(text)) !== null) {
+        addCandidate(normalizeYear(m[3]), parseInt(m[2], 10), parseInt(m[1], 10));
+      }
+
+      // DD MMM YYYY (e.g., 15 ΔΕΚ 2026, 20 DEC 26)
+      const monthNamesPattern = Object.keys(monthMap).join('|');
+      const dMonthYRegex = new RegExp(`\\b(0?[1-9]|[12]\\d|3[01])\\s*(${monthNamesPattern})\\.?\\s*(20\\d{2}|\\d{2})\\b`, 'g');
+      while ((m = dMonthYRegex.exec(text)) !== null) {
+        const mon = monthMap[m[2]];
+        if (mon) addCandidate(normalizeYear(m[3]), mon, parseInt(m[1], 10));
+      }
+
+      // MMM YYYY (e.g., DEC 26, ΔΕΚ 2026) -> last day of month
+      const monthYRegex = new RegExp(`\\b(${monthNamesPattern})\\.?[\\/\\-\\s]*(20\\d{2}|\\d{2})\\b`, 'g');
+      while ((m = monthYRegex.exec(text)) !== null) {
+        const mon = monthMap[m[1]];
+        const yr = normalizeYear(m[2]);
+        if (mon) {
+          addCandidate(yr, mon, new Date(yr, mon, 0).getDate(), 'τέλος μήνα');
+        }
+      }
+
+      // MM/YYYY or MM.YYYY (e.g., 08/2027, 12/26) -> last day of month
+      const myRegex = /\b(0?[1-9]|1[0-2])[\/\.\-](20\d{2}|\d{2})\b/g;
+      while ((m = myRegex.exec(text)) !== null) {
+        const mon = parseInt(m[1], 10);
+        const yr = normalizeYear(m[2]);
+        addCandidate(yr, mon, new Date(yr, mon, 0).getDate(), 'τέλος μήνα');
+      }
+
+      return Array.from(foundMap.values());
+    }
+
+    function renderExpiryCandidates(candidates) {
+      const box = document.getElementById('expiryDetectedBox');
+      const list = document.getElementById('expiryCandidatesList');
+      list.innerHTML = candidates.map(c => `
+        <button
+          type="button"
+          onclick="applyDetectedExpiryDate('${c.iso}')"
+          class="w-full py-2.5 px-3.5 rounded-xl bg-white hover:bg-emerald-600 hover:text-white border border-emerald-300 text-emerald-950 text-xs font-extrabold flex items-center justify-between transition-all"
+        >
+          <span>📅 ${escapeHtml(c.display)}</span>
+          <span>Εφαρμογή →</span>
+        </button>
+      `).join('');
+      box.classList.remove('hidden');
+    }
+
+    function applyManualExpiryDate() {
+      const val = document.getElementById('manualExpiryDateInput').value.trim();
+      if (!val) {
+        showToast('Επιλέξτε μια ημερομηνία', '⚠️');
+        return;
+      }
+      applyDetectedExpiryDate(val);
+    }
+
+    async function applyDetectedExpiryDate(isoDate) {
+      const target = state.expiryScannerTarget;
+      await closeExpiryScannerModal();
+
+      if (target === 'form') {
+        document.getElementById('itemExpiryDate').value = isoDate;
+        onModalExpiryChange(isoDate);
+        showToast('Η ημερομηνία λήξης συμπληρώθηκε!', '📅');
+      } else {
+        const item = state.items.find(i => i.id === target);
+        if (item) {
+          item.expiryDate = isoDate;
+          item.updatedAt = Date.now();
+          saveToStorage();
+          renderAll();
+          const info = getExpiryInfo(isoDate);
+          showToast(`Ημ/νία λήξης για «${item.name}»: ${info?.formatted || isoDate}`, '📅');
+        }
+      }
+    }
+
+    // =========================================================================
+    // 12. CALENDAR (.ICS) EXPORT & NOTIFICATIONS
+    // =========================================================================
+    function downloadProductICSFromModal() {
+      const name = document.getElementById('itemName').value.trim() || 'Προϊόν Αποθήκης';
+      const expiryDate = document.getElementById('itemExpiryDate').value.trim();
+      if (!expiryDate) return;
+      generateAndDownloadICS([{ name, expiryDate }], `lixi-${name.replace(/\s+/g, '_').slice(0, 20)}.ics`);
+    }
+
+    function downloadProductICS(itemId) {
+      const item = state.items.find(i => i.id === itemId);
+      if (!item || !item.expiryDate) return;
+      generateAndDownloadICS([{ name: item.name, expiryDate: item.expiryDate }], `lixi-${item.name.replace(/\s+/g, '_').slice(0, 20)}.ics`);
+    }
+
+    function exportAllExpiringICS() {
+      const itemsWithExpiry = state.items.filter(i => i.expiryDate && /^\d{4}-\d{2}-\d{2}$/.test(i.expiryDate));
+      if (itemsWithExpiry.length === 0) {
+        showToast('Δεν υπάρχουν προϊόντα με καταχωρημένη ημερομηνία λήξης', 'ℹ️');
+        return;
+      }
+      generateAndDownloadICS(itemsWithExpiry, 'apothiki-spitiou-lixeis.ics');
+    }
+
+    function generateAndDownloadICS(entries, filename) {
+      try {
+        const nowStamp = new Date().toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
+        const lines = [
+          'BEGIN:VCALENDAR',
+          'VERSION:2.0',
+          'PRODID:-//Apothiki Spitiou//Expiry Reminder//EL'
+        ];
+
+        entries.forEach((entry, idx) => {
+          const [y, m, d] = entry.expiryDate.split('-').map(Number);
+          const startStr = `${y}${String(m).padStart(2, '0')}${String(d).padStart(2, '0')}T100000`;
+          const endStr = `${y}${String(m).padStart(2, '0')}${String(d).padStart(2, '0')}T103000`;
+          lines.push(
+            'BEGIN:VEVENT',
+            `UID:expiry-${Date.now()}-${idx}@apothiki-spitiou.site`,
+            `DTSTAMP:${nowStamp}`,
+            `DTSTART:${startStr}`,
+            `DTEND:${endStr}`,
+            `SUMMARY:⏰ Λήγει: ${entry.name}`,
+            `DESCRIPTION:Υπενθύμιση από την Αποθήκη Σπιτιού: Το προϊόν «${entry.name}» λήγει σήμερα.`,
+            'BEGIN:VALARM',
+            'TRIGGER:-P2D',
+            'ACTION:DISPLAY',
+            `DESCRIPTION:⏰ Σε 2 μέρες λήγει: ${entry.name}`,
+            'END:VALARM',
+            'END:VEVENT'
+          );
+        });
+
+        lines.push('END:VCALENDAR');
+
+        const blob = new Blob([lines.join('\r\n')], { type: 'text/calendar;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 1500);
+
+        showToast('Δημιουργήθηκε αρχείο Ημερολογίου (.ics)!', '📅');
+      } catch (err) {
+        showToast('Αδυναμία δημιουργίας υπενθύμισης', '⚠️');
+      }
+    }
+
+    function updateSettingsUI() {
+      const sel = document.getElementById('settingsWarningDaysSelect');
+      if (sel) sel.value = String(state.expiryWarningDays);
+    }
+
+    function updateExpiryWarningDays(daysVal) {
+      state.expiryWarningDays = Number(daysVal) || 7;
+      saveToStorage();
+      renderAll();
+      showToast(`Ειδοποίηση ${state.expiryWarningDays} μέρες πριν τη λήξη`, '⏰');
+    }
+
+    async function requestDeviceNotifications() {
+      if (!('Notification' in window)) {
+        showToast('Ο browser δεν υποστηρίζει ειδοποιήσεις. Χρησιμοποιήστε εξαγωγή .ics', 'ℹ️');
+        return;
+      }
+      try {
+        const permission = await Notification.requestPermission();
+        if (permission === 'granted') {
+          showToast('Οι ειδοποιήσεις ενεργοποιήθηκαν!', '🔔');
+          checkAndTriggerBrowserExpiryNotification(true);
+        } else {
+          showToast('Οι ειδοποιήσεις δεν επιτράπηκαν', '⚠️');
+        }
+      } catch (err) {
+        showToast('Δεν ήταν δυνατή η ενεργοποίηση ειδοποιήσεων', '⚠️');
+      }
+    }
+
+    function checkAndTriggerBrowserExpiryNotification(force = false) {
+      if (!('Notification' in window) || Notification.permission !== 'granted') return;
+      const todayKey = `notified_expiry_${formatDateToISO(new Date())}`;
+      if (!force && localStorage.getItem(todayKey) === '1') return;
+
+      const urgent = state.items.filter(i => {
+        const info = getExpiryInfo(i.expiryDate);
+        return info && (info.level === 'expired' || info.level === 'soon');
+      });
+
+      if (urgent.length > 0) {
+        try {
+          new Notification('⏰ Αποθήκη Σπιτιού — Προσοχή Λήξης', {
+            body: `${urgent.length} προϊόντα έχουν λήξει ή λήγουν σύντομα (${urgent.slice(0, 2).map(i => i.name).join(', ')}).`
+          });
+          localStorage.setItem(todayKey, '1');
+        } catch (e) {}
+      }
+    }
+
+    // =========================================================================
+    // 13. CATEGORY EDITOR & SAFE DELETE
+    // =========================================================================
+    function renderEmojiGrid() {
+      const grid = document.getElementById('emojiPresetGrid');
+      if (!grid) return;
+
+      grid.innerHTML = PRESET_EMOJIS.map(emoji => `
+        <button
+          type="button"
+          onclick="selectPresetEmoji('${emoji}')"
+          class="h-9 rounded-lg bg-white hover:bg-teal-50 border border-slate-200 hover:border-teal-500 flex items-center justify-center text-lg transition-all"
+        >
+          ${emoji}
+        </button>
+      `).join('');
+    }
+
+    function selectPresetEmoji(emoji) {
+      document.getElementById('categoryEmojiInput').value = emoji;
+      syncEmojiPreview(emoji);
+    }
+
+    function syncEmojiPreview(val) {
+      document.getElementById('selectedEmojiPreview').textContent = (val || '').trim() || '📦';
+    }
+
+    function openCategoryEditorModal(categoryId = null, selectInProductForm = false) {
+      state.categorySelectAfterCreate = Boolean(selectInProductForm);
+      const modal = document.getElementById('categoryEditorModal');
+      const titleEl = document.getElementById('categoryEditorTitle');
+      const idInput = document.getElementById('editCategoryId');
+      const nameInput = document.getElementById('categoryNameInput');
+      const emojiInput = document.getElementById('categoryEmojiInput');
+
+      if (categoryId) {
+        const cat = state.categories.find(c => c.id === categoryId);
+        if (!cat) return;
+        titleEl.textContent = 'Επεξεργασία Κατηγορίας';
+        idInput.value = cat.id;
+        nameInput.value = cat.name;
+        emojiInput.value = cat.icon;
+        syncEmojiPreview(cat.icon);
+      } else {
+        titleEl.textContent = 'Νέα Κατηγορία';
+        idInput.value = '';
+        nameInput.value = '';
+        emojiInput.value = '📦';
+        syncEmojiPreview('📦');
+      }
+
+      modal.classList.remove('hidden');
+      lucide.createIcons();
+      setTimeout(() => nameInput.focus(), 80);
+    }
+
+    function closeCategoryEditorModal() {
+      document.getElementById('categoryEditorModal').classList.add('hidden');
+    }
+
+    function saveCategory(event) {
+      event.preventDefault();
+      const id = document.getElementById('editCategoryId').value.trim();
+      const name = document.getElementById('categoryNameInput').value.trim();
+      const icon = document.getElementById('categoryEmojiInput').value.trim() || '📦';
+
+      if (!name) return;
+
+      const duplicate = state.categories.find(c => c.name.toLowerCase() === name.toLowerCase() && c.id !== id);
+      if (duplicate) {
+        showToast('Υπάρχει ήδη κατηγορία με αυτό το όνομα!', '⚠️');
+        return;
+      }
+
+      let targetCategoryId = id;
+      if (id) {
+        const existing = state.categories.find(c => c.id === id);
+        if (existing) {
+          existing.name = name;
+          existing.icon = icon;
+        }
+        showToast(`Η κατηγορία ενημερώθηκε σε «${icon} ${name}»`, '✅');
+      } else {
+        targetCategoryId = `cat_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+        state.categories.push({ id: targetCategoryId, name, icon });
+        showToast(`Δημιουργήθηκε: «${icon} ${name}»`, '✨');
+      }
+
+      saveToStorage();
+      closeCategoryEditorModal();
+      renderAll();
+
+      if (state.categorySelectAfterCreate) {
+        populateCategoryDropdown(targetCategoryId);
+        state.categorySelectAfterCreate = false;
+      }
+    }
+
+    function promptDeleteCategory(categoryId) {
+      if (state.categories.length <= 1) {
+        showToast('Πρέπει να υπάρχει τουλάχιστον μία κατηγορία', '⚠️');
+        return;
+      }
+
+      const cat = state.categories.find(c => c.id === categoryId);
+      if (!cat) return;
+
+      const affectedItems = state.items.filter(i => i.categoryId === categoryId);
+      const otherCategories = state.categories.filter(c => c.id !== categoryId);
+
+      if (affectedItems.length === 0) {
+        openConfirmModal(
+          'Διαγραφή Κατηγορίας',
+          `Η κατηγορία «${cat.icon} ${cat.name}» είναι άδεια. Θέλετε να τη διαγράψετε;`,
+          () => {
+            state.categories = state.categories.filter(c => c.id !== categoryId);
+            saveToStorage();
+            renderAll();
+            showToast('Η κατηγορία διαγράφηκε', '🗑️');
+          }
+        );
+        return;
+      }
+
+      state.deletingCategoryId = categoryId;
+      document.getElementById('deleteCategoryMsg').textContent =
+        `Η κατηγορία «${cat.icon} ${cat.name}» περιέχει ${affectedItems.length} ${affectedItems.length === 1 ? 'προϊόν' : 'προϊόντα'}. Επιλέξτε σε ποια κατηγορία θα μεταφερθούν:`;
+
+      const select = document.getElementById('reassignTargetCategory');
+      select.innerHTML = otherCategories.map(c =>
+        `<option value="${escapeHtml(c.id)}">${escapeHtml(c.icon)} ${escapeHtml(c.name)}</option>`
+      ).join('');
+
+      document.getElementById('deleteCategoryModal').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function closeDeleteCategoryModal() {
+      document.getElementById('deleteCategoryModal').classList.add('hidden');
+      state.deletingCategoryId = null;
+    }
+
+    function executeDeleteCategory() {
+      const deletingId = state.deletingCategoryId;
+      const targetId = document.getElementById('reassignTargetCategory').value;
+      if (!deletingId || !targetId) return;
+
+      state.items.forEach(item => {
+        if (item.categoryId === deletingId) item.categoryId = targetId;
+      });
+      state.categories = state.categories.filter(c => c.id !== deletingId);
+
+      if (state.categoryFilter === deletingId) state.categoryFilter = 'all';
+
+      saveToStorage();
+      closeDeleteCategoryModal();
+      renderAll();
+
+      const targetCat = getCategoryMeta(targetId);
+      showToast(`Τα προϊόντα μεταφέρθηκαν στην κατηγορία «${targetCat.name}»`, '✅');
+    }
+
+    // =========================================================================
+    // 14. CLIPBOARD SHOPPING LIST, JSON EXPORT/IMPORT & HTML DOWNLOAD
+    // =========================================================================
+    function copyShoppingList() {
+      const outItems = state.items.filter(i => i.status === 'out');
+      const lowItems = state.items.filter(i => i.status === 'low');
+
+      if (outItems.length === 0 && lowItems.length === 0) {
+        showToast('Η λίστα αγορών είναι ήδη άδεια!', '🎉');
+        return;
+      }
+
+      const lines = ['🛒 Λίστα Αγορών Σπιτιού:', ''];
+      if (outItems.length > 0) {
+        lines.push('🔴 Τελείωσαν:');
+        outItems.forEach(item => {
+          lines.push(`☐ ${item.name}${item.note ? ` (${item.note})` : ''}`);
+        });
+        lines.push('');
+      }
+      if (lowItems.length > 0) {
+        lines.push('🟡 Κοντεύουν να τελειώσουν:');
+        lowItems.forEach(item => {
+          lines.push(`☐ ${item.name}${item.note ? ` (${item.note})` : ''}`);
+        });
+      }
+
+      const textToCopy = lines.join('\n').trim();
+      const helper = document.getElementById('clipboardHelper');
+      helper.value = textToCopy;
+      helper.classList.remove('sr-only');
+      helper.select();
+      helper.setSelectionRange(0, 999999);
+
+      try {
+        if (document.execCommand('copy')) {
+          showToast('Η λίστα αντιγράφηκε! Έτοιμη για Viber / WhatsApp', '📋');
+        } else {
+          throw new Error('execCommand copy failed');
+        }
+      } catch (err) {
+        if (navigator.clipboard?.writeText) {
+          navigator.clipboard.writeText(textToCopy).then(() => {
+            showToast('Η λίστα αντιγράφηκε! Έτοιμη για Viber / WhatsApp', '📋');
+          }).catch(() => showToast('Δεν ήταν δυνατή η αντιγραφή', '⚠️'));
+        }
+      } finally {
+        helper.classList.add('sr-only');
+      }
+    }
+
+    function exportJSONBackup() {
+      try {
+        const payload = {
+          app: 'Apothiki Spitiou Website',
+          version: 2,
+          exportedAt: new Date().toISOString(),
+          expiryWarningDays: state.expiryWarningDays,
+          categories: state.categories,
+          items: state.items
+        };
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `apothiki-backup-${formatDateToISO(new Date())}.json`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 1500);
+        showToast('Εξήχθη το αρχείο αντιγράφου (.json)!', '📤');
+      } catch (err) {
+        showToast('Σφάλμα εξαγωγής δεδομένων', '⚠️');
+      }
+    }
+
+    function triggerJSONImport() {
+      const input = document.getElementById('jsonImportInput');
+      input.value = '';
+      input.click();
+    }
+
+    function handleJSONImportFile(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const parsed = JSON.parse(String(e.target?.result || ''));
+          const importedItems = Array.isArray(parsed) ? parsed : parsed?.items;
+          const importedCats = Array.isArray(parsed?.categories) ? parsed.categories : null;
+
+          if (!Array.isArray(importedItems)) throw new Error('Invalid JSON');
+
+          if (importedCats && importedCats.length > 0) {
+            state.categories = importedCats.filter(c => c && c.name).map((c, idx) => ({
+              id: c.id || `cat_imp_${Date.now()}_${idx}`,
+              name: String(c.name).trim(),
+              icon: c.icon || '📦'
+            }));
+          }
+
+          const fallbackCatId = state.categories[0]?.id || 'cat_pantry';
+          state.items = importedItems.filter(i => i && typeof i.name === 'string').map((item, idx) => {
+            const migrated = migrateLegacyItem(item);
+            return {
+              id: migrated.id || `imp_${Date.now()}_${idx}`,
+              name: migrated.name.trim(),
+              categoryId: state.categories.some(c => c.id === migrated.categoryId) ? migrated.categoryId : fallbackCatId,
+              status: ['in_stock', 'low', 'out'].includes(migrated.status) ? migrated.status : 'in_stock',
+              quantity: Math.max(0, parseInt(migrated.quantity, 10) || 0),
+              unit: migrated.unit || 'τεμ.',
+              note: migrated.note || '',
+              expiryDate: migrated.expiryDate || '',
+              barcode: migrated.barcode || '',
+              updatedAt: migrated.updatedAt || Date.now()
+            };
+          });
+
+          if ([3, 5, 7, 14, 30].includes(Number(parsed?.expiryWarningDays))) {
+            state.expiryWarningDays = Number(parsed.expiryWarningDays);
+          }
+
+          saveToStorage();
+          renderAll();
+          showToast(`Εισήχθησαν ${state.items.length} προϊόντα!`, '✅');
+        } catch (err) {
+          showToast('Μη έγκυρο αρχείο JSON', '⚠️');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function downloadWebsiteHTML() {
+      try {
+        const cloneDoc = document.documentElement.cloneNode(true);
+        ['itemModal', 'scannerModal', 'scannedFoundModal', 'expiryScannerModal', 'categoryEditorModal', 'deleteCategoryModal', 'confirmModal'].forEach(id => {
+          const el = cloneDoc.querySelector(`#${id}`);
+          if (el) el.classList.add('hidden');
+        });
+        const fullHtml = '<!DOCTYPE html>\n' + cloneDoc.outerHTML;
+        const blob = new Blob([fullHtml], { type: 'text/html;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'apothiki-spitiou-website.html';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 1500);
+        showToast('Κατέβηκε το αρχείο apothiki-spitiou-website.html!', '⬇️');
+      } catch (err) {
+        showToast('Δεν ήταν δυνατή η λήψη του αρχείου HTML', '⚠️');
+      }
+    }
+
+    function askResetSampleData() {
+      openConfirmModal(
+        'Επαναφορά Αρχικών Δειγμάτων',
+        'Θα επαναφερθούν οι 5 προεπιλεγμένες κατηγορίες και τα 8 αρχικά προϊόντα. Συνέχεια;',
+        () => {
+          state.categories = JSON.parse(JSON.stringify(DEFAULT_CATEGORIES));
+          state.items = JSON.parse(JSON.stringify(STARTER_ITEMS));
+          state.categoryFilter = 'all';
+          state.statusFilter = 'all';
+          saveToStorage();
+          renderAll();
+          showToast('Επαναφέρθηκαν τα αρχικά δείγματα', '🔄');
+        }
+      );
+    }
+
+    // =========================================================================
+    // 15. CONFIRMATION MODAL, TOAST & XSS ESCAPING
+    // =========================================================================
+    function openConfirmModal(title, message, onConfirm) {
+      document.getElementById('confirmTitle').textContent = title;
+      document.getElementById('confirmMessage').textContent = message;
+      state.pendingConfirmCallback = onConfirm;
+
+      document.getElementById('confirmActionBtn').onclick = () => {
+        if (typeof state.pendingConfirmCallback === 'function') {
+          state.pendingConfirmCallback();
+        }
+        closeConfirmModal();
+      };
+
+      document.getElementById('confirmModal').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function closeConfirmModal() {
+      document.getElementById('confirmModal').classList.add('hidden');
+      state.pendingConfirmCallback = null;
+    }
+
+    let toastTimer = null;
+    function showToast(message, icon = '✅', onUndo = null, actionObj = null) {
+      const toast = document.getElementById('toast');
+      const undoBtn = document.getElementById('toastUndoBtn');
+      const actionBtn = document.getElementById('toastActionBtn');
+
+      document.getElementById('toastText').textContent = message;
+      document.getElementById('toastIcon').textContent = icon;
+
+      if (typeof onUndo === 'function') {
+        state.pendingUndoCallback = onUndo;
+        undoBtn.classList.remove('hidden');
+      } else {
+        state.pendingUndoCallback = null;
+        undoBtn.classList.add('hidden');
+      }
+
+      if (actionObj && typeof actionObj.callback === 'function') {
+        state.pendingToastActionCallback = actionObj.callback;
+        actionBtn.textContent = actionObj.label || 'Ενέργεια';
+        actionBtn.classList.remove('hidden');
+      } else {
+        state.pendingToastActionCallback = null;
+        actionBtn.classList.add('hidden');
+      }
+
+      toast.classList.remove('opacity-0', 'translate-y-3');
+      toast.classList.add('opacity-100', 'translate-y-0');
+
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.remove('opacity-100', 'translate-y-0');
+        toast.classList.add('opacity-0', 'translate-y-3');
+        state.pendingUndoCallback = null;
+        state.pendingToastActionCallback = null;
+      }, (onUndo || actionObj) ? 4500 : 2800);
+    }
+
+    function executeToastUndo() {
+      if (typeof state.pendingUndoCallback === 'function') {
+        const fn = state.pendingUndoCallback;
+        state.pendingUndoCallback = null;
+        fn();
+      }
+    }
+
+    function executeToastAction() {
+      if (typeof state.pendingToastActionCallback === 'function') {
+        const fn = state.pendingToastActionCallback;
+        state.pendingToastActionCallback = null;
+        fn();
+      }
+    }
+
+    function escapeHtml(str) {
+      if (!str) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    window.addEventListener('DOMContentLoaded', initApp);
+  </script>
+</body>
+</html>
